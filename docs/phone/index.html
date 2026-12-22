@@ -56,6 +56,26 @@
   <div id="devid" class="devid"></div>
 
 <script>
+// iOS installs the PWA with the manifest's start_url and does NOT share
+// localStorage with Safari — so the device id must live in the launch URL.
+// Build the manifest at runtime with start_url = this exact URL (?d= kept).
+(function () {
+  const link = document.querySelector('link[rel="manifest"]');
+  const manifest = {
+    name: 'Keepalive Companion',
+    short_name: 'Keepalive',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
+    start_url: location.href,
+    icons: [
+      { src: new URL('icon-180.png', location.href).href, sizes: '180x180', type: 'image/png' },
+      { src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' },
+    ],
+  };
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+})();
+
 const API = 'https://sxctppvdiokqnfurerxy.supabase.co/functions/v1/keepalive-beat';
 const qs = new URLSearchParams(location.search);
 let device = qs.get('d') || localStorage.getItem('ka-device') || '';
@@ -75,7 +95,7 @@ function b64ToU8(s) {
 async function init() {
   if (!standalone) return;                         // show install steps
   document.getElementById('install-steps').classList.add('hide');
-  if (!device) { err('No Mac paired — open the link from Keepalive on your Mac.'); return; }
+  if (!device) { err('No Mac paired. Delete this icon from the Home Screen, scan the QR on your Mac again, and re-add to Home Screen — the pairing travels in the link.'); return; }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     err('Push not supported on this device (needs iOS 16.4+).'); return;
   }
