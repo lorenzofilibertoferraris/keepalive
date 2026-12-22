@@ -18,10 +18,14 @@ struct KeepaliveApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    // NSApp.delegate is not reliably this instance under SwiftUI's adaptor,
+    // so expose a direct reference for menu buttons.
+    static var shared: AppDelegate?
     private var onboardingWindow: NSWindow?
     private var pairingWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppDelegate.shared = self
         _ = OfflineAlertManager.instance
         _ = HotspotFallbackManager.instance
         _ = HeartbeatManager.instance
@@ -267,7 +271,7 @@ struct DropdownView: View {
         }
         .padding(.horizontal, 14).padding(.vertical, 4)
         HStack {
-            Button("Pair iPhone\u{2026}") { (NSApp.delegate as? AppDelegate)?.showPairing() }
+            Button("Pair iPhone\u{2026}") { AppDelegate.shared?.showPairing() }
                 .controlSize(.small)
             Spacer()
         }
@@ -283,7 +287,7 @@ struct DropdownView: View {
             }
             .toggleStyle(.checkbox)
             Spacer()
-            Button("Welcome Tour") { (NSApp.delegate as? AppDelegate)?.showOnboarding() }
+            Button("Welcome Tour") { AppDelegate.shared?.showOnboarding() }
                 .buttonStyle(.plain)
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
         }
