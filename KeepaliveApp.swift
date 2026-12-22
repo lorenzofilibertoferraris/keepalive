@@ -92,125 +92,170 @@ struct DropdownView: View {
     @ObservedObject var hotspot = HotspotFallbackManager.instance
     @ObservedObject var login = LoginItem.instance
     @ObservedObject var updater = Updater.instance
+    @State private var tab = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Keepalive").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Text("v\(updater.currentVersion)")
-                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+                Picker("", selection: $tab) {
+                    Text("Controls").tag(0)
+                    Text("Settings").tag(1)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .controlSize(.small)
             }
-            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 8)
+            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
 
             divider
 
-            MenuRow(title: "Stay Awake",
-                    caption: "No sleep while the lid is open",
-                    isOn: Binding(get: { stayAwake.active },
-                                  set: { stayAwake.setActive($0) }))
-
-            MenuRow(title: "Keep Awake · Lid Closed",
-                    caption: keepAwake.statusNote ?? "Mac won't sleep until you turn this off",
-                    isOn: Binding(get: { keepAwake.active },
-                                  set: { keepAwake.setActive($0) }),
-                    disabled: keepAwake.busy)
-
-            divider
-
-            MenuRow(title: "Offline Alert",
-                    caption: offline.statusNote ?? "A voice warns you — 3×, 70% volume",
-                    isOn: Binding(get: { offline.enabled },
-                                  set: { offline.setEnabled($0) }))
-
-            MenuRow(title: "Low Battery Alert",
-                    caption: "Speaks up below 20% on battery",
-                    isOn: Binding(get: { offline.batteryEnabled },
-                                  set: { offline.setBatteryEnabled($0) }))
-
-            if offline.enabled || offline.batteryEnabled {
-                HStack {
-                    Text("Voice language")
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
-                    Spacer()
-                    Picker("", selection: Binding(get: { offline.language },
-                                                  set: { offline.language = $0 })) {
-                        Text("English").tag("en")
-                        Text("Italiano").tag("it")
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .fixedSize()
-                }
-                .padding(.horizontal, 14).padding(.vertical, 4)
-            }
-
-            if let ssid = hotspot.ssid, !ssid.isEmpty {
-                MenuRow(title: "Hotspot Fallback",
-                        caption: hotspot.statusNote ?? "Auto-joins “\(ssid)” when offline",
-                        isOn: Binding(get: { hotspot.enabled },
-                                      set: { hotspot.setEnabled($0) }))
-            } else {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Hotspot Fallback").font(.system(size: 13))
-                        Text("Pick your phone's hotspot to enable")
-                            .font(.system(size: 10.5)).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("Set up…") { openOnboarding() }
-                        .buttonStyle(.bordered).controlSize(.small)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 7)
-            }
-
-            divider
-
-            HStack(spacing: 12) {
-                Toggle(isOn: Binding(get: { login.enabled },
-                                     set: { login.setEnabled($0) })) {
-                    Text("Start at login").font(.system(size: 11.5))
-                }
-                .toggleStyle(.checkbox)
-                Spacer()
-                Button("Welcome Tour") { openOnboarding() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 8)
-
-            if updater.updateReady != nil {
-                divider
-                HStack {
-                    Text("Update ready").font(.system(size: 11.5)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Restart to update") { updater.relaunch() }
-                        .buttonStyle(.bordered).controlSize(.small)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 7)
-            }
-
-            divider
-
-            HStack {
-                Button("Quit") { NSApp.terminate(nil) }
-                    .buttonStyle(.plain).font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .padding(.horizontal, 14).padding(.vertical, 9)
+            if tab == 0 { controls } else { settings }
         }
-        .frame(width: 290)
+        .frame(width: 300)
+    }
+
+    // MARK: Controls tab — just the switches, nothing else.
+    @ViewBuilder private var controls: some View {
+        MenuRow(title: "Stay Awake",
+                caption: "No sleep while the lid is open",
+                isOn: Binding(get: { stayAwake.active },
+                              set: { stayAwake.setActive($0) }))
+
+        MenuRow(title: "Keep Awake \u{00B7} Lid Closed",
+                caption: keepAwake.statusNote ?? "Mac won't sleep until you turn this off",
+                isOn: Binding(get: { keepAwake.active },
+                              set: { keepAwake.setActive($0) }),
+                disabled: keepAwake.busy)
+
+        divider
+
+        MenuRow(title: "Offline Alert",
+                caption: offline.statusNote ?? "A voice warns you when you drop offline",
+                isOn: Binding(get: { offline.enabled },
+                              set: { offline.setEnabled($0) }))
+
+        MenuRow(title: "Low Battery Alert",
+                caption: "Speaks up below 20% on battery",
+                isOn: Binding(get: { offline.batteryEnabled },
+                              set: { offline.setBatteryEnabled($0) }))
+
+        MenuRow(title: "Hotspot Fallback",
+                caption: hotspot.statusNote ?? (hotspot.ssids.isEmpty
+                    ? "Add your phone's hotspot in Settings"
+                    : "Auto-joins \u{201C}\(hotspot.ssids.first ?? "")\u{201D}\(hotspot.ssids.count > 1 ? " +\(hotspot.ssids.count - 1)" : "") when offline"),
+                isOn: Binding(get: { hotspot.enabled },
+                              set: { hotspot.setEnabled($0) }),
+                disabled: hotspot.ssids.isEmpty)
+
+        if updater.updateReady != nil {
+            divider
+            HStack {
+                Text("Update ready").font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Spacer()
+                Button("Restart to update") { updater.relaunch() }
+                    .buttonStyle(.bordered).controlSize(.small)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 7)
+        }
+
+        divider
+
+        HStack {
+            Button("Quit") { NSApp.terminate(nil) }
+                .buttonStyle(.plain).font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text("v\(updater.currentVersion)")
+                .font(.system(size: 10)).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+    }
+
+    // MARK: Settings tab
+    @ViewBuilder private var settings: some View {
+        sectionHeader("VOICE ALERTS")
+        HStack {
+            Text("Language").font(.system(size: 12.5))
+            Spacer()
+            Picker("", selection: Binding(get: { offline.language },
+                                          set: { offline.language = $0 })) {
+                Text("English").tag("en")
+                Text("Italiano").tag("it")
+            }
+            .pickerStyle(.menu).labelsHidden().fixedSize()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        Text("Option-click an alert toggle to preview the voice.")
+            .font(.system(size: 10.5)).foregroundStyle(.tertiary)
+            .padding(.horizontal, 14).padding(.bottom, 6)
+
+        divider
+
+        sectionHeader("FALLBACK HOTSPOTS \u{00B7} TRIED IN ORDER")
+        if hotspot.ssids.isEmpty {
+            Text("No hotspot yet \u{2014} add one below.")
+                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                .padding(.horizontal, 14).padding(.vertical, 2)
+        }
+        ForEach(Array(hotspot.ssids.enumerated()), id: \.element) { i, s in
+            HStack(spacing: 8) {
+                Text("\(i + 1).").font(.system(size: 11)).foregroundStyle(.tertiary)
+                Text(s).font(.system(size: 12.5)).lineLimit(1)
+                Spacer()
+                Button { hotspot.removeSSID(s) } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 3)
+        }
+        HStack(spacing: 8) {
+            Menu("Add saved network") {
+                ForEach(HotspotFallbackManager.preferredNetworks().filter { !hotspot.ssids.contains($0) }, id: \.self) { n in
+                    Button(n) { hotspot.addSSID(n) }
+                }
+            }
+            .controlSize(.small)
+            .fixedSize()
+            Spacer()
+        }
+        .padding(.horizontal, 14).padding(.top, 4)
+        Text("Phone not listed? Join its hotspot once from the Wi-Fi menu \u{2014} macOS saves the password and it appears here.")
+            .font(.system(size: 10.5)).foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
+
+        divider
+
+        sectionHeader("GENERAL")
+        HStack(spacing: 12) {
+            Toggle(isOn: Binding(get: { login.enabled },
+                                 set: { login.setEnabled($0) })) {
+                Text("Start at login").font(.system(size: 12))
+            }
+            .toggleStyle(.checkbox)
+            Spacer()
+            Button("Welcome Tour") { (NSApp.delegate as? AppDelegate)?.showOnboarding() }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+
+    private func sectionHeader(_ t: String) -> some View {
+        Text(t)
+            .font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(.tertiary)
+            .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
     }
 
     private var divider: some View {
         Divider().padding(.horizontal, 10)
     }
-
-    private func openOnboarding() {
-        (NSApp.delegate as? AppDelegate)?.showOnboarding()
-    }
 }
+
 
 struct MenuRow: View {
     let title: String
@@ -271,7 +316,6 @@ struct OnboardingView: View {
     @State private var page = 0
     @State private var networks: [String] = []
     @State private var selectedSSID: String = UserDefaults.standard.string(forKey: "hotspotSSID") ?? ""
-    @State private var customSSID: String = ""
     @State private var startAtLogin = true
     @ObservedObject private var hotspot = HotspotFallbackManager.instance
 
@@ -354,7 +398,7 @@ struct OnboardingView: View {
             Image(systemName: "personalhotspot").font(.system(size: 44, weight: .light))
                 .foregroundStyle(.tint)
             Text("Hotspot Fallback").font(.system(size: 24, weight: .bold))
-            Text("When your Wi-Fi dies, Keepalive automatically joins your phone's hotspot. Pick it below — you must have joined it manually at least once (so the password is in your keychain).")
+            Text("When your Wi-Fi dies, Keepalive automatically joins your phone's hotspot. Pick it from your saved networks below — the password is already in your keychain, nothing to type.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary).font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
@@ -369,9 +413,10 @@ struct OnboardingView: View {
                 .pickerStyle(.menu)
                 .frame(maxWidth: 300)
             }
-            TextField("Or type its name (SSID)…", text: $customSSID)
-                .textFieldStyle(.roundedBorder)
-                .frame(maxWidth: 300)
+            Text("Phone not listed? Join its hotspot once from the Wi-Fi menu, then come back — it will appear here. You can add more hotspots later in Settings.")
+                .multilineTextAlignment(.center)
+                .font(.system(size: 11)).foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -390,11 +435,8 @@ struct OnboardingView: View {
     }
 
     private func applyHotspot() {
-        let chosen = !customSSID.trimmingCharacters(in: .whitespaces).isEmpty
-            ? customSSID.trimmingCharacters(in: .whitespaces)
-            : selectedSSID
-        if !chosen.isEmpty {
-            hotspot.setSSID(chosen)
+        if !selectedSSID.isEmpty {
+            hotspot.addSSID(selectedSSID)
             hotspot.setEnabled(true)
         }
     }

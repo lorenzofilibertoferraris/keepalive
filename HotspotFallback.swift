@@ -7,7 +7,7 @@ import Network
 // joined but dead, via path monitor + HTTPS probe), it automatically joins
 // the hotspot the user picked during onboarding. The password comes from
 // the keychain, so the network must have been joined manually once.
-// Grace 8 s, retry every 25 s, stops as soon as the Mac is back online.
+// Grace 3 s, retry every 12 s, stops as soon as the Mac is back online.
 @MainActor
 final class HotspotFallbackManager: ObservableObject {
     static let instance = HotspotFallbackManager()
@@ -15,8 +15,20 @@ final class HotspotFallbackManager: ObservableObject {
     @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "hotspotFallbackEnabled") {
         didSet { UserDefaults.standard.set(enabled, forKey: "hotspotFallbackEnabled") }
     }
-    @Published var ssid: String? = UserDefaults.standard.string(forKey: "hotspotSSID")
+    // Ordered list of hotspots to try (first = highest priority).
+    @Published var ssids: [String] = {
+        if let list = UserDefaults.standard.stringArray(forKey: "hotspotSSIDs"), !list.isEmpty {
+            return list
+        }
+        if let single = UserDefaults.standard.string(forKey: "hotspotSSID"), !single.isEmpty {
+            return [single]
+        }
+        return []
+    }() {
+        didSet { UserDefaults.standard.set(ssids, forKey: "hotspotSSIDs") }
+    }
     @Published var statusNote: String? = nil
+    private var tryIndex = 0
 
     private var pathSatisfied = true
     private var probeFailures = 0
@@ -33,7 +45,7 @@ final class HotspotFallbackManager: ObservableObject {
     private let probeSession: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        cfg.timeoutIntervalForRequest = 4
+        cfg.timeoutIntervalForRequest = 3
         cfg.waitsForConnectivity = false
         return URLSession(configuration: cfg)
     }()
@@ -44,7 +56,7 @@ final class HotspotFallbackManager: ObservableObject {
             Task { @MainActor in self?.pathSatisfied = ok }
         }
         monitor.start(queue: DispatchQueue(label: "keepalive.hotspot-path"))
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
         timer?.tolerance = 1
@@ -54,11 +66,17 @@ final class HotspotFallbackManager: ObservableObject {
         enabled = on
         statusNote = nil
         offlineSince = nil
+        tryIndex = 0
     }
 
-    func setSSID(_ s: String) {
-        ssid = s
-        UserDefaults.standard.set(s, forKey: "hotspotSSID")
+    func addSSID(_ s: String) {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, !ssids.contains(t) else { return }
+        ssids.append(t)
+    }
+
+    func removeSSID(_ s: String) {
+        ssids.removeAll { $0 == s }
     }
 
     /// Known Wi-Fi networks, for the onboarding picker.
@@ -72,18 +90,21 @@ final class HotspotFallbackManager: ObservableObject {
     }
 
     private func tick() {
-        guard enabled, let net = ssid, !net.isEmpty else { return }
+        guard enabled, !ssids.isEmpty else { return }
         if pathSatisfied { probe() }
         if isOnline {
             if statusNote != nil { statusNote = nil }
             offlineSince = nil
+            tryIndex = 0
             return
         }
         if offlineSince == nil { offlineSince = Date() }
         guard let since = offlineSince,
-              Date().timeIntervalSince(since) > 8,
-              Date().timeIntervalSince(lastAttempt) > 25,
+              Date().timeIntervalSince(since) > 3,
+              Date().timeIntervalSince(lastAttempt) > 12,
               !attempting else { return }
+        let net = ssids[tryIndex % ssids.count]
+        tryIndex += 1
         attempting = true
         lastAttempt = Date()
         statusNote = "Joining “\(net)”…"
@@ -103,7 +124,7 @@ final class HotspotFallbackManager: ObservableObject {
 
     private func probe() {
         let now = Date()
-        guard !probeInFlight, now.timeIntervalSince(lastProbeAt) >= 6 else { return }
+        guard !probeInFlight, now.timeIntervalSince(lastProbeAt) >= 4 else { return }
         probeInFlight = true
         lastProbeAt = now
         let task = probeSession.dataTask(with: Self.probeURL) { [weak self] _, response, error in
