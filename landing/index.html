@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keepalive — Your Mac, always on</title>
+<meta name="description" content="A tiny macOS menu bar app: keep your Mac awake with the lid closed, get a voice alert when you go offline or run low on battery, and auto-join your phone's hotspot when Wi-Fi dies.">
+<meta property="og:title" content="Keepalive — Your Mac, always on">
+<meta property="og:description" content="Keep awake with the lid closed · offline voice alerts · hotspot fallback · low battery alert. Free menu bar app for macOS.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 16h8l4 9 6-18 4 9h6' fill='none' stroke='%2334C759' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #1d1d1f;
+    --sub: #6e6e73;
+    --line: #e8e8ed;
+    --bg: #ffffff;
+    --card: #f5f5f7;
+    --pulse: #34C759;
+    --pulse-dark: #248A3D;
+    --r: 18px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+
+  /* Hero */
+  .hero { text-align: center; padding: 96px 0 72px; }
+  .logo { width: 88px; height: 72px; margin-bottom: 20px; }
+  .hero h1 { font-size: clamp(40px, 7vw, 64px); font-weight: 700; letter-spacing: -0.02em; }
+  .hero .tag { font-size: clamp(19px, 3vw, 26px); color: var(--sub); margin-top: 10px; font-weight: 500; }
+  .hero .sub { max-width: 560px; margin: 18px auto 0; color: var(--sub); font-size: 16px; }
+  .cta {
+    display: inline-flex; align-items: center; gap: 10px;
+    margin-top: 32px; padding: 15px 30px;
+    background: var(--ink); color: #fff; text-decoration: none;
+    border-radius: 14px; font-size: 17px; font-weight: 600;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .cta:hover { transform: translateY(-1px); background: #000; }
+  .cta svg { width: 18px; height: 18px; }
+  .meta { margin-top: 14px; font-size: 13px; color: var(--sub); }
+  .meta a { color: var(--sub); }
+
+  /* Menu bar mock */
+  .mock { margin: 56px auto 0; max-width: 620px; }
+  .mock .bar {
+    background: rgba(246,246,248,.9); border: 1px solid var(--line);
+    border-radius: 12px; padding: 7px 14px;
+    display: flex; justify-content: flex-end; align-items: center; gap: 16px;
+    font-size: 13px; color: #3a3a3c;
+    box-shadow: 0 10px 30px rgba(0,0,0,.07);
+  }
+  .mock .pulse { display: inline-flex; align-items: center; }
+  .mock .pulse svg { width: 22px; height: 18px; }
+
+  /* Features */
+  .features { padding: 72px 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border-radius: var(--r); padding: 28px;
+  }
+  .card .ico { font-size: 28px; }
+  .card h3 { font-size: 19px; margin: 10px 0 6px; letter-spacing: -0.01em; }
+  .card p { color: var(--sub); font-size: 14.5px; }
+  .card .note { margin-top: 10px; font-size: 12.5px; color: var(--pulse-dark); font-weight: 600; }
+
+  /* How */
+  .how { padding: 56px 0; }
+  .how h2, .faq h2 { font-size: 28px; letter-spacing: -0.01em; margin-bottom: 22px; text-align: center; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  @media (max-width: 680px) { .steps { grid-template-columns: 1fr; } }
+  .step { border: 1px solid var(--line); border-radius: var(--r); padding: 22px; }
+  .step b { display: block; font-size: 15px; margin-bottom: 6px; }
+  .step p { font-size: 13.5px; color: var(--sub); }
+  .step code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px; background: var(--card); padding: 2px 6px; border-radius: 6px;
+  }
+
+  /* FAQ */
+  .faq { padding: 40px 0 72px; max-width: 680px; margin: 0 auto; }
+  .faq details { border-bottom: 1px solid var(--line); padding: 14px 4px; }
+  .faq summary { cursor: pointer; font-weight: 600; font-size: 15px; list-style: none; display: flex; justify-content: space-between; }
+  .faq summary::after { content: "+"; color: var(--sub); }
+  .faq details[open] summary::after { content: "–"; }
+  .faq details p { color: var(--sub); font-size: 14px; margin-top: 8px; }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; text-align: center; font-size: 13px; color: var(--sub); }
+  footer a { color: var(--sub); }
+</style>
+</head>
+<body>
+
+<header class="hero wrap">
+  <svg class="logo" viewBox="0 0 44 36" fill="none" aria-hidden="true">
+    <path d="M2 18h11l5 11 8-24 5 13h11" stroke="#34C759" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <h1>Keepalive</h1>
+  <p class="tag">Your Mac, always on.</p>
+  <p class="sub">A tiny menu bar app that keeps your Mac awake with the lid closed, tells you out loud when you drop offline or run low on battery, and auto-joins your phone's hotspot when Wi-Fi dies.</p>
+  <a class="cta" href="https://github.com/lorenzofilibertoferraris/keepalive/releases/latest/download/Keepalive.zip">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Download for macOS
+  </a>
+  <p class="meta">Free · macOS 13+ · Apple Silicon · auto-updates itself</p>
+
+  <div class="mock">
+    <div class="bar">
+      <span class="pulse"><svg viewBox="0 0 44 36" fill="none"><path d="M2 18h11l5 11 8-24 5 13h11" stroke="#1d1d1f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span>100%</span><span>Wed 18:42</span>
+    </div>
+  </div>
+</header>
+
+<section class="features wrap">
+  <div class="grid">
+    <div class="card">
+      <div class="ico">💤</div>
+      <h3>Keep Awake · Lid Closed</h3>
+      <p>Close the lid, keep working — downloads, servers and AI agents run on. Stays on until <em>you</em> turn it off; the only exception is thermal protection if the Mac overheats. Reverts safely if the app quits.</p>
+      <p class="note">Password asked only the very first time</p>
+    </div>
+    <div class="card">
+      <div class="ico">📢</div>
+      <h3>Offline Alert</h3>
+      <p>Watches your Mac's real connectivity. Go offline for more than a few seconds and a voice tells you — out loud, 3 reminders 5 minutes apart at 70% volume — then announces when you're back online. English or Italian.</p>
+    </div>
+    <div class="card">
+      <div class="ico">📶</div>
+      <h3>Hotspot Fallback</h3>
+      <p>Wi-Fi died? Keepalive automatically joins your phone's hotspot — the one you pick during onboarding — and keeps retrying every 25 seconds until something works. Your agents never notice.</p>
+    </div>
+    <div class="card">
+      <div class="ico">🔋</div>
+      <h3>Low Battery Alert</h3>
+      <p>A separate voice alert below 20% on battery, so you plug in before the Mac dies mid-task. Plus a lightweight Stay Awake switch (no password) that blocks idle sleep while the lid is open.</p>
+    </div>
+  </div>
+</section>
+
+<section class="how wrap">
+  <h2>Install in 20 seconds</h2>
+  <div class="steps">
+    <div class="step"><b>1 · Download &amp; unzip</b><p>Grab <code>Keepalive.zip</code> above and drag <code>Keepalive.app</code> into Applications.</p></div>
+    <div class="step"><b>2 · Right-click → Open</b><p>First launch only: right-click the app and choose <b>Open</b> (it's distributed outside the App Store).</p></div>
+    <div class="step"><b>3 · Follow the tour</b><p>A 5-step welcome explains each switch and lets you pick your phone's hotspot. Done — it lives in the menu bar.</p></div>
+  </div>
+</section>
+
+<section class="faq wrap">
+  <h2>Questions</h2>
+  <details><summary>Does it drain my battery?</summary><p>Keepalive itself is a tiny native app (~1 MB, no Electron). Keeping the Mac awake with the lid closed does use energy — that's the point — so plug in for long sessions.</p></details>
+  <details><summary>Why does Keep Awake ask for my password?</summary><p>macOS requires administrator rights to disable lid-close sleep. Keepalive asks once, installs a narrow system rule that covers only this command, and never asks again.</p></details>
+  <details><summary>How do updates work?</summary><p>The app checks for new versions in the background and swaps itself on the fly — you'll see a "Restart to update" row when one is ready, or it relaunches automatically when idle.</p></details>
+  <details><summary>Hotspot Fallback doesn't find my phone?</summary><p>Join your phone's hotspot manually once (so the password is stored in your keychain) and keep Personal Hotspot discoverable. iPhones hide the hotspot when the screen is off for a while — open the Hotspot screen to make it visible.</p></details>
+  <details><summary>Is my data collected?</summary><p>No. No analytics, no accounts, no network calls except a GitHub version check and a connectivity probe to captive.apple.com.</p></details>
+</section>
+
+<footer>
+  <p>Keepalive · free menu bar utility for macOS · <a href="https://github.com/lorenzofilibertoferraris/keepalive/releases">release notes</a></p>
+</footer>
+
+</body>
+</html>

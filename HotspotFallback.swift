@@ -1,0 +1,142 @@
+import Foundation
+import AppKit
+import Combine
+import Network
+
+// "Hotspot Fallback" — when the Mac loses connectivity (no route, or Wi-Fi
+// joined but dead, via path monitor + HTTPS probe), it automatically joins
+// the hotspot the user picked during onboarding. The password comes from
+// the keychain, so the network must have been joined manually once.
+// Grace 8 s, retry every 25 s, stops as soon as the Mac is back online.
+@MainActor
+final class HotspotFallbackManager: ObservableObject {
+    static let instance = HotspotFallbackManager()
+
+    @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "hotspotFallbackEnabled") {
+        didSet { UserDefaults.standard.set(enabled, forKey: "hotspotFallbackEnabled") }
+    }
+    @Published var ssid: String? = UserDefaults.standard.string(forKey: "hotspotSSID")
+    @Published var statusNote: String? = nil
+
+    private var pathSatisfied = true
+    private var probeFailures = 0
+    private var probeInFlight = false
+    private var lastProbeAt = Date.distantPast
+    private var isOnline: Bool { pathSatisfied && probeFailures < 2 }
+    private static let probeURL = URL(string: "https://captive.apple.com/hotspot-detect.html")!
+
+    private var offlineSince: Date? = nil
+    private var lastAttempt = Date.distantPast
+    private var attempting = false
+    private var timer: Timer? = nil
+    private let monitor = NWPathMonitor()
+    private let probeSession: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        cfg.timeoutIntervalForRequest = 4
+        cfg.waitsForConnectivity = false
+        return URLSession(configuration: cfg)
+    }()
+
+    private init() {
+        monitor.pathUpdateHandler = { [weak self] p in
+            let ok = p.status == .satisfied
+            Task { @MainActor in self?.pathSatisfied = ok }
+        }
+        monitor.start(queue: DispatchQueue(label: "keepalive.hotspot-path"))
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        timer?.tolerance = 1
+    }
+
+    func setEnabled(_ on: Bool) {
+        enabled = on
+        statusNote = nil
+        offlineSince = nil
+    }
+
+    func setSSID(_ s: String) {
+        ssid = s
+        UserDefaults.standard.set(s, forKey: "hotspotSSID")
+    }
+
+    /// Known Wi-Fi networks, for the onboarding picker.
+    nonisolated static func preferredNetworks() -> [String] {
+        guard let dev = wifiDevice(),
+              let out = shellOut("/usr/sbin/networksetup", ["-listpreferredwirelessnetworks", dev])
+        else { return [] }
+        return out.split(separator: "\n").dropFirst()
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    private func tick() {
+        guard enabled, let net = ssid, !net.isEmpty else { return }
+        if pathSatisfied { probe() }
+        if isOnline {
+            if statusNote != nil { statusNote = nil }
+            offlineSince = nil
+            return
+        }
+        if offlineSince == nil { offlineSince = Date() }
+        guard let since = offlineSince,
+              Date().timeIntervalSince(since) > 8,
+              Date().timeIntervalSince(lastAttempt) > 25,
+              !attempting else { return }
+        attempting = true
+        lastAttempt = Date()
+        statusNote = "Joining “\(net)”…"
+        Task.detached {
+            let dev = Self.wifiDevice() ?? "en0"
+            _ = Self.shellOut("/usr/sbin/networksetup", ["-setairportpower", dev, "on"])
+            let out = Self.shellOut("/usr/sbin/networksetup", ["-setairportnetwork", dev, net]) ?? "error"
+            let failed = out.localizedCaseInsensitiveContains("fail")
+                || out.localizedCaseInsensitiveContains("error")
+                || out.localizedCaseInsensitiveContains("not find")
+            await MainActor.run {
+                self.attempting = false
+                self.statusNote = failed ? "Can't find “\(net)” — hotspot on on the phone?" : nil
+            }
+        }
+    }
+
+    private func probe() {
+        let now = Date()
+        guard !probeInFlight, now.timeIntervalSince(lastProbeAt) >= 6 else { return }
+        probeInFlight = true
+        lastProbeAt = now
+        let task = probeSession.dataTask(with: Self.probeURL) { [weak self] _, response, error in
+            let ok = error == nil && response != nil
+            Task { @MainActor in
+                guard let self else { return }
+                self.probeInFlight = false
+                self.probeFailures = ok ? 0 : self.probeFailures + 1
+            }
+        }
+        task.resume()
+    }
+
+    private nonisolated static func wifiDevice() -> String? {
+        guard let out = shellOut("/usr/sbin/networksetup", ["-listallhardwareports"]) else { return nil }
+        let lines = out.split(separator: "\n").map(String.init)
+        for (i, l) in lines.enumerated() where l.contains("Wi-Fi") {
+            if i + 1 < lines.count, let d = lines[i+1].split(separator: " ").last {
+                return String(d)
+            }
+        }
+        return nil
+    }
+
+    private nonisolated static func shellOut(_ path: String, _ args: [String]) -> String? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        do { try p.run() } catch { return nil }
+        p.waitUntilExit()
+        return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
+    }
+}
