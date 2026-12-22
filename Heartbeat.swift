@@ -100,10 +100,14 @@ struct PairingView: View {
     var body: some View {
         VStack(spacing: 14) {
             Text("Pair your iPhone").font(.system(size: 20, weight: .bold))
-            Text("Scan with the iPhone camera, then follow the two steps on the page (Add to Home Screen → enable notifications).")
-                .multilineTextAlignment(.center)
-                .font(.system(size: 12.5)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 5) {
+                Label("Scan the QR with the iPhone camera", systemImage: "1.circle.fill")
+                Label("In Safari: Share → Add to Home Screen", systemImage: "2.circle.fill")
+                Label("Open Keepalive from the Home Screen and tap Enable notifications", systemImage: "3.circle.fill")
+            }
+            .font(.system(size: 12)).foregroundStyle(.secondary)
+            .labelStyle(.titleAndIcon)
+            .fixedSize(horizontal: false, vertical: true)
             if let qr = Self.qrImage(for: url.absoluteString) {
                 Image(nsImage: qr)
                     .interpolation(.none)
@@ -115,8 +119,10 @@ struct PairingView: View {
                 VStack(spacing: 2) {
                 Text("Pairing code").font(.system(size: 10.5)).foregroundStyle(.tertiary)
                 Text(String(HeartbeatManager.instance.deviceId.prefix(6)).uppercased())
-                    .font(.system(size: 26, weight: .bold, design: .monospaced))
-                    .kerning(3)
+                    .font(.system(size: 24, weight: .bold, design: .monospaced))
+                    .kerning(2)
+                    .lineLimit(1)
+                    .fixedSize()
             }
             Button("Copy link") {
                     NSPasteboard.general.clearContents()
@@ -134,7 +140,7 @@ struct PairingView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(26)
-        .frame(width: 320)
+        .frame(width: 370)
         .onAppear { HeartbeatManager.instance.ensureRegistered() }
     }
 
