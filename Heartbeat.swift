@@ -87,6 +87,7 @@ final class HeartbeatManager: ObservableObject {
 
 struct PairingView: View {
     let url: URL
+    @State private var testResult: String? = nil
 
     var body: some View {
         VStack(spacing: 14) {
@@ -102,11 +103,17 @@ struct PairingView: View {
                     .background(Color.white)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            Button("Copy link") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            HStack(spacing: 10) {
+                Button("Copy link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
+                }
+                Button("Send test notification") { sendTest() }
             }
             .controlSize(.small)
+            if let r = testResult {
+                Text(r).font(.system(size: 11)).foregroundStyle(.secondary)
+            }
             Text("You'll be notified on the iPhone when the Mac goes offline with Keep Awake on.")
                 .multilineTextAlignment(.center)
                 .font(.system(size: 10.5)).foregroundStyle(.tertiary)
@@ -114,6 +121,26 @@ struct PairingView: View {
         }
         .padding(26)
         .frame(width: 320)
+    }
+
+    private func sendTest() {
+        testResult = "Sending…"
+        var req = URLRequest(url: URL(string: "https://sxctppvdiokqnfurerxy.supabase.co/functions/v1/keepalive-beat")!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "action": "test", "device": HeartbeatManager.instance.deviceId,
+        ])
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            var msg = "Network error — try again"
+            if let data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                let paired = j["paired"] as? Int ?? 0
+                let sent = j["sent"] as? Int ?? 0
+                msg = paired == 0 ? "No iPhone paired yet — scan the QR first"
+                    : "Sent to \(sent) of \(paired) paired iPhone(s) — check the phone"
+            }
+            DispatchQueue.main.async { testResult = msg }
+        }.resume()
     }
 
     static func qrImage(for string: String) -> NSImage? {
