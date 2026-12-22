@@ -373,7 +373,7 @@ struct OnboardingView: View {
             Image(nsImage: StatusIcon.image(active: false))
                 .resizable().scaledToFit().frame(width: 72, height: 60)
             Text("Keepalive").font(.system(size: 30, weight: .bold))
-            Text("Your Mac, always on.\nFour small switches that keep you connected, awake and warned — from the menu bar.")
+            Text("Your MacBook, always online.\nFour small switches that keep you connected, awake and warned — from the menu bar.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .font(.system(size: 14))
