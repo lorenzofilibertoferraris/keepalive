@@ -59,7 +59,8 @@
   </div>
 
   <button id="enable" class="hide">Enable notifications</button>
-  <div id="done" class="ok hide">✓ Paired — you'll be notified when your Mac needs you.</div>
+  <div id="done" class="ok hide">✓ Paired — you'll be notified when your Mac needs you.<br>
+    <a href="#" id="repair" style="font-size:12.5px;color:var(--sub);font-weight:400;">Pair a different Mac</a></div>
   <div id="error" class="err hide"></div>
   <div id="devid" class="devid"></div>
 
@@ -163,6 +164,15 @@ btn.addEventListener('click', async () => {
     err('Could not enable: ' + e.message);
     btn.disabled = false;
   }
+});
+
+document.getElementById('repair').addEventListener('click', (e) => {
+  e.preventDefault();
+  localStorage.removeItem('ka-device');
+  device = '';
+  document.getElementById('done').classList.add('hide');
+  document.getElementById('devid').textContent = '';
+  document.getElementById('pairform').classList.remove('hide');
 });
 
 init();
