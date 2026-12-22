@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Keepalive Companion</title>
+<meta name="description" content="Get a notification on this iPhone when your Mac goes offline and needs your hotspot.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Keepalive">
+<style>
+  :root { --ink:#1d1d1f; --sub:#6e6e73; --line:#e8e8ed; --card:#f5f5f7; --pulse:#34C759; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    color: var(--ink); background:#fff; -webkit-font-smoothing: antialiased;
+    min-height:100dvh; display:flex; flex-direction:column; align-items:center;
+    padding: calc(env(safe-area-inset-top) + 40px) 24px 40px; text-align:center;
+  }
+  svg.logo { width:76px; height:62px; margin-bottom:14px; }
+  h1 { font-size:26px; letter-spacing:-0.02em; }
+  p.sub { color:var(--sub); font-size:15px; margin-top:8px; max-width:330px; }
+  .step {
+    margin-top:22px; background:var(--card); border-radius:16px;
+    padding:18px; width:100%; max-width:360px; text-align:left; font-size:14.5px;
+  }
+  .step b { display:block; margin-bottom:4px; }
+  .step span { color:var(--sub); }
+  button {
+    margin-top:26px; width:100%; max-width:360px; padding:16px;
+    background:var(--ink); color:#fff; border:none; border-radius:14px;
+    font-size:17px; font-weight:600; font-family:inherit;
+  }
+  button:disabled { opacity:.4; }
+  .ok { color:var(--pulse); font-weight:600; margin-top:22px; font-size:16px; }
+  .err { color:#c0392b; margin-top:16px; font-size:13.5px; }
+  .hide { display:none; }
+  .devid { margin-top:26px; font-size:11px; color:#c7c7cc; word-break:break-all; }
+</style>
+</head>
+<body>
+  <svg class="logo" viewBox="0 0 44 36" fill="none"><path d="M2 18h11l5 11 8-24 5 13h11" stroke="#34C759" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1>Keepalive Companion</h1>
+  <p class="sub">When your Mac drops offline, this iPhone gets a notification asking you to unlock it — so the Mac can join your hotspot.</p>
+
+  <div id="install-steps">
+    <div class="step"><b>1 · Add to Home Screen</b><span>Tap the Share button in Safari, then “Add to Home Screen”. iPhone notifications only work from an installed web app.</span></div>
+    <div class="step"><b>2 · Open it from the Home Screen</b><span>Launch “Keepalive” from the icon, then enable notifications.</span></div>
+  </div>
+
+  <button id="enable" class="hide">Enable notifications</button>
+  <div id="done" class="ok hide">✓ Paired — you'll be notified when your Mac needs you.</div>
+  <div id="error" class="err hide"></div>
+  <div id="devid" class="devid"></div>
+
+<script>
+const API = 'https://sxctppvdiokqnfurerxy.supabase.co/functions/v1/keepalive-beat';
+const qs = new URLSearchParams(location.search);
+let device = qs.get('d') || localStorage.getItem('ka-device') || '';
+if (device) localStorage.setItem('ka-device', device);
+document.getElementById('devid').textContent = device ? 'Mac: ' + device.slice(0, 8) : 'Open the pairing link from your Mac (Keepalive → Settings → iPhone alerts).';
+
+const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const btn = document.getElementById('enable');
+const err = (m) => { const e = document.getElementById('error'); e.textContent = m; e.classList.remove('hide'); };
+
+function b64ToU8(s) {
+  const pad = '='.repeat((4 - s.length % 4) % 4);
+  const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+
+async function init() {
+  if (!standalone) return;                         // show install steps
+  document.getElementById('install-steps').classList.add('hide');
+  if (!device) { err('No Mac paired — open the link from Keepalive on your Mac.'); return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    err('Push not supported on this device (needs iOS 16.4+).'); return;
+  }
+  await navigator.serviceWorker.register('sw.js');
+  if (Notification.permission === 'granted' && await subscribed()) {
+    document.getElementById('done').classList.remove('hide');
+  } else {
+    btn.classList.remove('hide');
+  }
+}
+
+async function subscribed() {
+  const reg = await navigator.serviceWorker.ready;
+  return !!(await reg.pushManager.getSubscription());
+}
+
+btn.addEventListener('click', async () => {
+  btn.disabled = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { err('Notifications denied — enable them in Settings → Notifications → Keepalive.'); return; }
+    const { vapidPublicKey } = await (await fetch(API)).json();
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64ToU8(vapidPublicKey),
+    });
+    const r = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'subscribe', device, subscription: sub.toJSON() }),
+    });
+    if (!(await r.json()).ok) throw new Error('subscribe failed');
+    btn.classList.add('hide');
+    document.getElementById('done').classList.remove('hide');
+  } catch (e) {
+    err('Could not enable: ' + e.message);
+    btn.disabled = false;
+  }
+});
+
+init();
+</script>
+</body>
+</html>

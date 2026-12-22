@@ -19,10 +19,12 @@ struct KeepaliveApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var onboardingWindow: NSWindow?
+    private var pairingWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = OfflineAlertManager.instance
         _ = HotspotFallbackManager.instance
+        _ = HeartbeatManager.instance
         _ = Updater.instance
         if !UserDefaults.standard.bool(forKey: "onboarded") {
             Task { @MainActor in self.showOnboarding() }
@@ -31,6 +33,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         KeepAwakeManager.instance.revertOnQuit()
+    }
+
+    @MainActor
+    func showPairing() {
+        if let w = pairingWindow {
+            w.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let hosting = NSHostingController(rootView: PairingView(url: HeartbeatManager.instance.pairingURL))
+        let w = NSWindow(contentViewController: hosting)
+        w.title = "Pair iPhone"
+        w.styleMask = [.titled, .closable, .fullSizeContentView]
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.isMovableByWindowBackground = true
+        w.center()
+        w.isReleasedWhenClosed = false
+        pairingWindow = w
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     @MainActor
@@ -92,6 +115,7 @@ struct DropdownView: View {
     @ObservedObject var hotspot = HotspotFallbackManager.instance
     @ObservedObject var login = LoginItem.instance
     @ObservedObject var updater = Updater.instance
+    @ObservedObject var heartbeat = HeartbeatManager.instance
     @State private var tab = 0
 
     var body: some View {
@@ -226,6 +250,27 @@ struct DropdownView: View {
             .font(.system(size: 10.5)).foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
+
+        divider
+
+        sectionHeader("IPHONE ALERTS")
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Notify my iPhone").font(.system(size: 12.5))
+                Text("Push when Mac is offline and needs your hotspot")
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+            }
+            Spacer()
+            NativeSwitch(isOn: Binding(get: { heartbeat.enabled },
+                                       set: { heartbeat.enabled = $0 }))
+        }
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        HStack {
+            Button("Pair iPhone\u{2026}") { (NSApp.delegate as? AppDelegate)?.showPairing() }
+                .controlSize(.small)
+            Spacer()
+        }
+        .padding(.horizontal, 14).padding(.bottom, 6)
 
         divider
 

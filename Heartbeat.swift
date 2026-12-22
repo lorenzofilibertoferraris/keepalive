@@ -1,0 +1,112 @@
+import Foundation
+import AppKit
+import SwiftUI
+import Combine
+import CoreImage
+
+// "iPhone alerts" — the Mac can't tell anyone it's offline (it's offline),
+// so it does the opposite: while enabled it sends a heartbeat every 30 s to
+// a tiny backend. If beats stop while Keep Awake is ON (the Mac can't be
+// asleep, so it must be offline), the backend pushes a notification to the
+// paired iPhone: "unlock me so the Mac can join your hotspot".
+@MainActor
+final class HeartbeatManager: ObservableObject {
+    static let instance = HeartbeatManager()
+
+    private static let endpoint = URL(string: "https://sxctppvdiokqnfurerxy.supabase.co/functions/v1/keepalive-beat")!
+    static let pairingBase = "https://lorenzofilibertoferraris.github.io/keepalive/phone/"
+
+    @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "phoneAlertsEnabled") {
+        didSet {
+            UserDefaults.standard.set(enabled, forKey: "phoneAlertsEnabled")
+            if enabled { beat() }
+        }
+    }
+
+    let deviceId: String
+    var pairingURL: URL { URL(string: "\(Self.pairingBase)?d=\(deviceId)")! }
+
+    private var timer: Timer? = nil
+    private let session: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 10
+        return URLSession(configuration: cfg)
+    }()
+
+    private init() {
+        if let id = UserDefaults.standard.string(forKey: "deviceId") {
+            deviceId = id
+        } else {
+            let id = UUID().uuidString.lowercased()
+            UserDefaults.standard.set(id, forKey: "deviceId")
+            deviceId = id
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.beat() }
+        }
+        timer?.tolerance = 5
+        beat()
+    }
+
+    func beat() {
+        guard enabled else { return }
+        var req = URLRequest(url: Self.endpoint)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload: [String: Any] = [
+            "action": "beat",
+            "device": deviceId,
+            "name": Host.current().localizedName ?? "Mac",
+            "keepAwake": KeepAwakeManager.instance.active,
+            "fallback": HotspotFallbackManager.instance.enabled,
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        session.dataTask(with: req).resume()
+    }
+}
+
+// MARK: - Pairing window (QR + link)
+
+struct PairingView: View {
+    let url: URL
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Pair your iPhone").font(.system(size: 20, weight: .bold))
+            Text("Scan with the iPhone camera, then follow the two steps on the page (Add to Home Screen → enable notifications).")
+                .multilineTextAlignment(.center)
+                .font(.system(size: 12.5)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let qr = Self.qrImage(for: url.absoluteString) {
+                Image(nsImage: qr)
+                    .interpolation(.none)
+                    .resizable().frame(width: 220, height: 220)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            Button("Copy link") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(url.absoluteString, forType: .string)
+            }
+            .controlSize(.small)
+            Text("You'll be notified on the iPhone when the Mac goes offline with Keep Awake on.")
+                .multilineTextAlignment(.center)
+                .font(.system(size: 10.5)).foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(26)
+        .frame(width: 320)
+    }
+
+    static func qrImage(for string: String) -> NSImage? {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(Data(string.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let img = NSImage(size: rep.size)
+        img.addRepresentation(rep)
+        return img
+    }
+}
