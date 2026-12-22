@@ -31,10 +31,10 @@ final class OfflineAlertManager: ObservableObject {
     }
 
     private nonisolated static func offlinePhrase(_ lang: String) -> String {
-        lang == "it" ? "Hey, guarda che sono offline!" : "Hey, heads up, I'm offline!"
+        lang == "it" ? "Hey, guarda che sono offline!" : "Hey, I'm offline!"
     }
     private nonisolated static func backOnlinePhrase(_ lang: String) -> String {
-        lang == "it" ? "Tranquillo, sono tornato online!" : "Relax, I'm back online!"
+        lang == "it" ? "Tranquillo, sono tornato online!" : "I'm back online!"
     }
     private nonisolated static func batteryPhrase(_ lang: String) -> String {
         lang == "it" ? "Ehi, guarda che ho la batteria scarica, mettimi in carica il prima possibile!"

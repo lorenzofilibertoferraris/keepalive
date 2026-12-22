@@ -34,7 +34,7 @@ final class HotspotFallbackManager: ObservableObject {
 
     private nonisolated static func unlockPhrase(_ lang: String) -> String {
         lang == "it" ? "Sblocca l'iPhone e apri la schermata hotspot, così mi connetto!"
-                     : "Unlock your iPhone and open the hotspot screen, so I can connect!"
+                     : "Unlock your iPhone, so I can connect!"
     }
 
     private var pathSatisfied = true
