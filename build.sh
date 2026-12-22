@@ -33,11 +33,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleShortVersionString</key><string>$V</string>
     <key>CFBundleVersion</key><string>$V</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 PLIST
+
+cp AppIcon.icns "$RES/AppIcon.icns"
 
 # Bundle cloned-voice clips (if present on this Mac) so every install speaks
 # with the same voice. Only the 3 alert WAVs — never the voice sample itself.
