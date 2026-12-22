@@ -50,6 +50,14 @@
     <div class="step"><b>2 · Open it from the Home Screen</b><span>Launch “Keepalive” from the icon, then enable notifications.</span></div>
   </div>
 
+  <div id="pairform" class="hide" style="width:100%;max-width:360px;">
+    <input id="paircode" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false"
+           placeholder="Pairing code (6 characters)"
+           style="width:100%;padding:15px;border:1.5px solid var(--line);border-radius:14px;font-size:17px;text-align:center;font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;margin-top:22px;">
+    <button id="pairbtn">Pair with Mac</button>
+    <p style="color:var(--sub);font-size:12.5px;margin-top:10px;">The code is on your Mac: Keepalive → Settings → Pair iPhone…</p>
+  </div>
+
   <button id="enable" class="hide">Enable notifications</button>
   <div id="done" class="ok hide">✓ Paired — you'll be notified when your Mac needs you.</div>
   <div id="error" class="err hide"></div>
@@ -95,7 +103,7 @@ function b64ToU8(s) {
 async function init() {
   if (!standalone) return;                         // show install steps
   document.getElementById('install-steps').classList.add('hide');
-  if (!device) { err('No Mac paired. Delete this icon from the Home Screen, scan the QR on your Mac again, and re-add to Home Screen — the pairing travels in the link.'); return; }
+  if (!device) { document.getElementById('pairform').classList.remove('hide'); return; }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     err('Push not supported on this device (needs iOS 16.4+).'); return;
   }
@@ -106,6 +114,26 @@ async function init() {
     btn.classList.remove('hide');
   }
 }
+
+document.getElementById('pairbtn').addEventListener('click', async () => {
+  const code = document.getElementById('paircode').value.trim();
+  document.getElementById('error').classList.add('hide');
+  if (code.replace(/[^0-9a-fA-F]/g, '').length < 6) { err('Enter the 6-character code shown on your Mac.'); return; }
+  try {
+    const r = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'pair', code }),
+    });
+    const j = await r.json();
+    if (!j.ok) { err('Code not recognized — check it on your Mac and make sure Keepalive is running there.'); return; }
+    device = j.device;
+    localStorage.setItem('ka-device', device);
+    document.getElementById('devid').textContent = 'Mac: ' + device.slice(0, 8);
+    document.getElementById('pairform').classList.add('hide');
+    init();
+  } catch (e) { err('Network error — try again.'); }
+});
 
 async function subscribed() {
   const reg = await navigator.serviceWorker.ready;

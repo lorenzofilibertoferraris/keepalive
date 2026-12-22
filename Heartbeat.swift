@@ -66,8 +66,16 @@ final class HeartbeatManager: ObservableObject {
         _ = sem.wait(timeout: .now() + 2)
     }
 
+    // Register the device row server-side even before the iPhone-alerts
+    // toggle is on, so the pairing code resolves right away.
+    func ensureRegistered() { postBeat() }
+
     func beat() {
         guard enabled else { return }
+        postBeat()
+    }
+
+    private func postBeat() {
         var req = URLRequest(url: Self.endpoint)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -104,7 +112,13 @@ struct PairingView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             HStack(spacing: 10) {
-                Button("Copy link") {
+                VStack(spacing: 2) {
+                Text("Pairing code").font(.system(size: 10.5)).foregroundStyle(.tertiary)
+                Text(String(HeartbeatManager.instance.deviceId.prefix(6)).uppercased())
+                    .font(.system(size: 26, weight: .bold, design: .monospaced))
+                    .kerning(3)
+            }
+            Button("Copy link") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(url.absoluteString, forType: .string)
                 }
@@ -121,6 +135,7 @@ struct PairingView: View {
         }
         .padding(26)
         .frame(width: 320)
+        .onAppear { HeartbeatManager.instance.ensureRegistered() }
     }
 
     private func sendTest() {
