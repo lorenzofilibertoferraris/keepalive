@@ -267,12 +267,22 @@ struct DropdownView: View {
             }
             Spacer()
             NativeSwitch(isOn: Binding(get: { heartbeat.enabled },
-                                       set: { heartbeat.enabled = $0 }))
+                                       set: {
+                                           heartbeat.enabled = $0
+                                           if $0 && !heartbeat.isPaired {
+                                               AppDelegate.shared?.showPairing()
+                                           }
+                                       }))
         }
         .padding(.horizontal, 14).padding(.vertical, 4)
         HStack {
-            Button("Pair iPhone\u{2026}") { AppDelegate.shared?.showPairing() }
-                .controlSize(.small)
+            if heartbeat.isPaired {
+                Label("iPhone paired", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 11)).foregroundStyle(.green)
+            } else {
+                Button("Pair iPhone\u{2026}") { AppDelegate.shared?.showPairing() }
+                    .controlSize(.small)
+            }
             Spacer()
         }
         .padding(.horizontal, 14).padding(.bottom, 6)

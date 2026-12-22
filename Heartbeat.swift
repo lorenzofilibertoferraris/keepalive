@@ -26,6 +26,11 @@ final class HeartbeatManager: ObservableObject {
     let deviceId: String
     var pairingURL: URL { URL(string: "\(Self.pairingBase)?d=\(deviceId)")! }
 
+    @Published var pairedCount: Int = UserDefaults.standard.integer(forKey: "pairedCount") {
+        didSet { UserDefaults.standard.set(pairedCount, forKey: "pairedCount") }
+    }
+    var isPaired: Bool { pairedCount > 0 }
+
     private var timer: Timer? = nil
     private let session: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
@@ -87,7 +92,12 @@ final class HeartbeatManager: ObservableObject {
             "fallback": HotspotFallbackManager.instance.enabled,
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
-        session.dataTask(with: req).resume()
+        session.dataTask(with: req) { data, _, _ in
+            guard let data,
+                  let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let n = j["paired"] as? Int else { return }
+            Task { @MainActor in HeartbeatManager.instance.pairedCount = n }
+        }.resume()
     }
 }
 
