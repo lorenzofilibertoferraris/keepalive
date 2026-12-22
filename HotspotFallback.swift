@@ -29,6 +29,13 @@ final class HotspotFallbackManager: ObservableObject {
     }
     @Published var statusNote: String? = nil
     private var tryIndex = 0
+    private var failCount = 0
+    private var promptSpeaking = false
+
+    private nonisolated static func unlockPhrase(_ lang: String) -> String {
+        lang == "it" ? "Sblocca l'iPhone e apri la schermata hotspot, così mi connetto!"
+                     : "Unlock your iPhone and open the hotspot screen, so I can connect!"
+    }
 
     private var pathSatisfied = true
     private var probeFailures = 0
@@ -96,6 +103,7 @@ final class HotspotFallbackManager: ObservableObject {
             if statusNote != nil { statusNote = nil }
             offlineSince = nil
             tryIndex = 0
+            failCount = 0
             return
         }
         if offlineSince == nil { offlineSince = Date() }
@@ -117,7 +125,8 @@ final class HotspotFallbackManager: ObservableObject {
                 || out.localizedCaseInsensitiveContains("not find")
             await MainActor.run {
                 self.attempting = false
-                self.statusNote = failed ? "Can't find “\(net)” — hotspot on on the phone?" : nil
+                self.statusNote = failed ? "Can't find “\(net)” — unlock the phone" : nil
+                if failed { self.attemptFailed() } else { self.failCount = 0 }
             }
         }
     }
@@ -159,5 +168,22 @@ final class HotspotFallbackManager: ObservableObject {
         do { try p.run() } catch { return nil }
         p.waitUntilExit()
         return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
+    }
+}
+
+
+extension HotspotFallbackManager {
+    // A failed join usually means the iPhone stopped advertising its hotspot
+    // (locked and idle). Nothing can wake it from here, so ask out loud —
+    // once on the first failure, again on the fifth.
+    func attemptFailed() {
+        failCount += 1
+        guard failCount == 1 || failCount == 5, !promptSpeaking else { return }
+        promptSpeaking = true
+        let lang = UserDefaults.standard.string(forKey: "alertLanguage") ?? "en"
+        Task.detached {
+            OfflineAlertManager.shout(Self.unlockPhrase(lang))
+            await MainActor.run { self.promptSpeaking = false }
+        }
     }
 }

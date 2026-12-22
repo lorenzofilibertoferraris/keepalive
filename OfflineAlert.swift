@@ -218,7 +218,7 @@ final class OfflineAlertManager: ObservableObject {
     // Speaks with the bundled cloned-voice clip when one exists for the
     // phrase (Application Support/Keepalive/voice first, then the app
     // bundle's Resources/voice), else falls back to the system voice.
-    private nonisolated static func shout(_ phrase: String) {
+    nonisolated static func shout(_ phrase: String) {
         let prevVolume = osascript("output volume of (get volume settings)")
             .flatMap { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
         let wasMuted = osascript("output muted of (get volume settings)")?.contains("true") ?? false

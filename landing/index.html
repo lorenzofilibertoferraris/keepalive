@@ -36,6 +36,14 @@
   .hero h1 { font-size: clamp(40px, 7vw, 64px); font-weight: 700; letter-spacing: -0.02em; }
   .hero .tag { font-size: clamp(19px, 3vw, 26px); color: var(--sub); margin-top: 10px; font-weight: 500; }
   .hero .sub { max-width: 560px; margin: 18px auto 0; color: var(--sub); font-size: 16px; }
+  .keyfeat {
+    list-style: none; display: flex; justify-content: center; gap: 34px;
+    margin: 26px auto 0; flex-wrap: wrap; max-width: 720px;
+  }
+  .keyfeat li { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 128px; }
+  .keyfeat svg { width: 30px; height: 30px; }
+  .keyfeat span { font-size: 12.5px; color: var(--sub); text-align: center; line-height: 1.35; font-weight: 500; }
+
   .cta {
     display: inline-flex; align-items: center; gap: 10px;
     margin-top: 32px; padding: 15px 30px;
@@ -67,7 +75,7 @@
   .card {
     background: var(--card); border-radius: var(--r); padding: 28px;
   }
-  .card .ico { font-size: 28px; }
+  .card .ico svg { width: 32px; height: 32px; }
   .card h3 { font-size: 19px; margin: 10px 0 6px; letter-spacing: -0.01em; }
   .card p { color: var(--sub); font-size: 14.5px; }
   .card .note { margin-top: 10px; font-size: 12.5px; color: var(--pulse-dark); font-weight: 600; }
@@ -105,7 +113,12 @@
   </svg>
   <h1>Keepalive</h1>
   <p class="tag">Your Mac, always on.</p>
-  <p class="sub">A tiny menu bar app that keeps your Mac awake with the lid closed, tells you out loud when you drop offline or run low on battery, and auto-joins your phone's hotspot when Wi-Fi dies.</p>
+  <ul class="keyfeat" aria-label="Key features">
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9H4z"/><path d="M2 18h20l-1.2 2H3.2z"/><path d="M9 9.5h6"/></svg><span>Awake with the<br>lid closed</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l5 4V5L7 9z"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg><span>Voice alert when<br>you drop offline</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.5 12.5a10.5 10.5 0 0 1 13 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/><circle cx="12" cy="19.3" r="1.3" fill="#34C759" stroke="none"/></svg><span>Auto-joins your<br>phone's hotspot</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="17" height="8" rx="2"/><path d="M22 11v2"/><rect x="5" y="10.3" width="3.4" height="3.4" rx="0.8" fill="#34C759" stroke="none"/></svg><span>Low battery,<br>said out loud</span></li>
+  </ul>
   <a class="cta" href="https://github.com/lorenzofilibertoferraris/keepalive/releases/latest/download/Keepalive.zip">
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     Download for macOS
@@ -123,23 +136,23 @@
 <section class="features wrap">
   <div class="grid">
     <div class="card">
-      <div class="ico">💤</div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9H4z"/><path d="M2 18h20l-1.2 2H3.2z"/><path d="M9 9.5h6"/></svg></div>
       <h3>Keep Awake · Lid Closed</h3>
       <p>Close the lid, keep working — downloads, servers and AI agents run on. Stays on until <em>you</em> turn it off; the only exception is thermal protection if the Mac overheats. Reverts safely if the app quits.</p>
       <p class="note">Password asked only the very first time</p>
     </div>
     <div class="card">
-      <div class="ico">📢</div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h3l5 4V5L7 9z"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg></div>
       <h3>Offline Alert</h3>
       <p>Watches your Mac's real connectivity. Go offline for more than a few seconds and a voice tells you — out loud, 3 reminders 5 minutes apart at 70% volume — then announces when you're back online. English or Italian.</p>
     </div>
     <div class="card">
-      <div class="ico">📶</div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9a15 15 0 0 1 19 0"/><path d="M5.5 12.5a10.5 10.5 0 0 1 13 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/><circle cx="12" cy="19.3" r="1.3" fill="#34C759" stroke="none"/></svg></div>
       <h3>Hotspot Fallback</h3>
       <p>Wi-Fi died? Keepalive automatically joins your phone's hotspot — the one you pick during onboarding — and keeps retrying every 25 seconds until something works. Your agents never notice.</p>
     </div>
     <div class="card">
-      <div class="ico">🔋</div>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="17" height="8" rx="2"/><path d="M22 11v2"/><rect x="5" y="10.3" width="3.4" height="3.4" rx="0.8" fill="#34C759" stroke="none"/></svg></div>
       <h3>Low Battery Alert</h3>
       <p>A separate voice alert below 20% on battery, so you plug in before the Mac dies mid-task. Plus a lightweight Stay Awake switch (no password) that blocks idle sleep while the lid is open.</p>
     </div>
