@@ -13,7 +13,7 @@ import CoreImage
 final class HeartbeatManager: ObservableObject {
     static let instance = HeartbeatManager()
 
-    private static let endpoint = URL(string: "https://sxctppvdiokqnfurerxy.supabase.co/functions/v1/keepalive-beat")!
+    nonisolated private static let endpoint = URL(string: "https://sxctppvdiokqnfurerxy.supabase.co/functions/v1/keepalive-beat")!
     static let pairingBase = "https://lorenzofilibertoferraris.github.io/keepalive/phone/"
 
     @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "phoneAlertsEnabled") {
@@ -46,6 +46,24 @@ final class HeartbeatManager: ObservableObject {
         }
         timer?.tolerance = 5
         beat()
+    }
+
+    // Clean shutdown/quit: tell the server "not keeping awake anymore" so
+    // the sudden silence is NOT read as an offline Mac (no false alert when
+    // the user deliberately turns the Mac off). Waits briefly for delivery.
+    nonisolated func goodbye() {
+        guard UserDefaults.standard.bool(forKey: "phoneAlertsEnabled"),
+              let id = UserDefaults.standard.string(forKey: "deviceId") else { return }
+        var req = URLRequest(url: Self.endpoint)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 2
+        req.httpBody = try? JSONSerialization.data(withJSONObject: [
+            "action": "beat", "device": id, "keepAwake": false, "fallback": false,
+        ])
+        let sem = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: req) { _, _, _ in sem.signal() }.resume()
+        _ = sem.wait(timeout: .now() + 2)
     }
 
     func beat() {

@@ -45,6 +45,7 @@ final class KeepAwakeManager: ObservableObject {
                 active = true
                 UserDefaults.standard.set(true, forKey: "keepAwakeActive")
                 startWatchdog()
+                HeartbeatManager.instance.beat()
             } else {
                 statusNote = "Not enabled (admin authorization needed)"
             }
@@ -60,6 +61,7 @@ final class KeepAwakeManager: ObservableObject {
             active = false
             UserDefaults.standard.set(false, forKey: "keepAwakeActive")
             stopWatchdog()
+            HeartbeatManager.instance.beat()
             statusNote = reason
             busy = false
         }

@@ -74,6 +74,7 @@ final class HotspotFallbackManager: ObservableObject {
         statusNote = nil
         offlineSince = nil
         tryIndex = 0
+        HeartbeatManager.instance.beat()
     }
 
     func addSSID(_ s: String) {

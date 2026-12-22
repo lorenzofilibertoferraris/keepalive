@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        HeartbeatManager.instance.goodbye()
         KeepAwakeManager.instance.revertOnQuit()
     }
 
