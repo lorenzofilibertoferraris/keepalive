@@ -11,11 +11,18 @@ V="$1"
 KEEPALIVE_VERSION="$V" ./build.sh
 
 cd build
-rm -f Keepalive.zip
+rm -f Keepalive.zip Keepalive.dmg
 ditto -c -k --keepParent Keepalive.app Keepalive.zip
+
+# DMG for the landing download: open -> drag to Applications
+rm -rf dmgroot && mkdir dmgroot
+ditto Keepalive.app dmgroot/Keepalive.app
+ln -s /Applications dmgroot/Applications
+hdiutil create -volname "Keepalive" -srcfolder dmgroot -ov -format UDZO Keepalive.dmg -quiet
+rm -rf dmgroot
 cd ..
 
-gh release create "v$V" build/Keepalive.zip \
+gh release create "v$V" build/Keepalive.zip build/Keepalive.dmg \
     --repo lorenzofilibertoferraris/keepalive \
     --title "Keepalive $V" \
     --notes "Keepalive $V"
