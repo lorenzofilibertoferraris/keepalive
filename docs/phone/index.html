@@ -11,68 +11,136 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Keepalive">
 <style>
-  :root { --ink:#1d1d1f; --sub:#6e6e73; --line:#e8e8ed; --card:#f5f5f7; --pulse:#34C759; }
-  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --ink:#1d1d1f; --sub:#86868b; --line:rgba(0,0,0,.06);
+    --bg:#fafafa; --card:#ffffff; --pulse:#34C759; --red:#FF453A;
+    --shadow:0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.07);
+    --btn-bg:#1d1d1f; --btn-ink:#fff; --input-bg:#fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink:#f5f5f7; --sub:#98989d; --line:rgba(255,255,255,.09);
+      --bg:#000; --card:#1c1c1e; --pulse:#30D158; --red:#FF453A;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.5);
+      --btn-bg:#f5f5f7; --btn-ink:#000; --input-bg:#1c1c1e;
+    }
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-    color: var(--ink); background:#fff; -webkit-font-smoothing: antialiased;
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased;
     min-height:100dvh; display:flex; flex-direction:column; align-items:center;
-    padding: calc(env(safe-area-inset-top) + 40px) 24px 40px; text-align:center;
+    padding:calc(env(safe-area-inset-top) + 44px) 22px calc(env(safe-area-inset-bottom) + 36px);
+    text-align:center;
   }
-  svg.logo { width:76px; height:62px; margin-bottom:14px; }
-  h1 { font-size:26px; letter-spacing:-0.02em; }
-  p.sub { color:var(--sub); font-size:15px; margin-top:8px; max-width:330px; }
-  .step {
-    margin-top:22px; background:var(--card); border-radius:16px;
-    padding:18px; width:100%; max-width:360px; text-align:left; font-size:14.5px;
+  .logo-wrap {
+    width:88px; height:88px; border-radius:24px; background:var(--card);
+    box-shadow:var(--shadow); display:flex; align-items:center; justify-content:center;
+    margin-bottom:18px;
   }
-  .step b { display:block; margin-bottom:4px; }
-  .step span { color:var(--sub); }
-  button {
-    margin-top:26px; width:100%; max-width:360px; padding:16px;
-    background:var(--ink); color:#fff; border:none; border-radius:14px;
-    font-size:17px; font-weight:600; font-family:inherit;
+  svg.logo { width:54px; height:44px; }
+  svg.logo path { stroke-dasharray:120; stroke-dashoffset:120; animation:draw 1.1s ease forwards .15s; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  h1 { font-size:24px; font-weight:700; letter-spacing:-0.02em; }
+  p.sub { color:var(--sub); font-size:14.5px; line-height:1.45; margin-top:8px; max-width:320px; }
+  .section { width:100%; max-width:380px; }
+
+  .card {
+    background:var(--card); border-radius:18px; box-shadow:var(--shadow);
+    padding:16px 18px; margin-top:14px; text-align:left;
   }
-  button:disabled { opacity:.4; }
-  .ok { color:var(--pulse); font-weight:600; margin-top:22px; font-size:16px; }
-  .err { color:#c0392b; margin-top:16px; font-size:13.5px; }
-  .hide { display:none; }
-  .devid { margin-top:26px; font-size:11px; color:#c7c7cc; word-break:break-all; }
+  .card b { display:block; margin-bottom:3px; font-size:15px; letter-spacing:-0.01em; }
+  .card span { color:var(--sub); font-size:13.5px; line-height:1.4; display:block; }
+  .stepnum {
+    display:inline-flex; width:22px; height:22px; border-radius:50%;
+    background:var(--pulse); color:#fff; font-size:12.5px; font-weight:700;
+    align-items:center; justify-content:center; margin-right:8px; vertical-align:-4px;
+  }
+
+  .mac { display:flex; align-items:center; gap:14px; }
+  .dot { width:11px; height:11px; border-radius:50%; flex:none; position:relative; }
+  .dot.on { background:var(--pulse); }
+  .dot.on::after {
+    content:""; position:absolute; inset:-5px; border-radius:50%;
+    border:2px solid var(--pulse); opacity:.5; animation:ping 1.8s ease-out infinite;
+  }
+  @keyframes ping { 0%{transform:scale(.5);opacity:.6} 80%,100%{transform:scale(1.25);opacity:0} }
+  .dot.off { background:var(--red); }
+  .mac-info { flex:1; min-width:0; }
+  .mac-info b { margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .badges { display:flex; gap:6px; margin-top:7px; flex-wrap:wrap; }
+  .badge {
+    font-size:11.5px; font-weight:600; padding:3.5px 9px; border-radius:99px;
+    background:var(--line); color:var(--sub);
+  }
+  .badge.on { background:color-mix(in srgb, var(--pulse) 16%, transparent); color:var(--pulse); }
+  .mac-x { color:var(--sub); font-size:17px; padding:6px; text-decoration:none; opacity:.6; }
+
+  button.primary {
+    margin-top:18px; width:100%; max-width:380px; padding:16px;
+    background:var(--btn-bg); color:var(--btn-ink); border:none; border-radius:15px;
+    font-size:16.5px; font-weight:600; font-family:inherit; box-shadow:var(--shadow);
+    transition:transform .12s ease, opacity .12s ease;
+  }
+  button.primary:active { transform:scale(.98); }
+  button.primary:disabled { opacity:.4; }
+  input.code {
+    width:100%; padding:16px; margin-top:18px;
+    border:1.5px solid var(--line); border-radius:15px; background:var(--input-bg);
+    color:var(--ink); font-size:19px; text-align:center;
+    font-family:ui-monospace, "SF Mono", Menlo, monospace; letter-spacing:.25em;
+    outline:none;
+  }
+  input.code:focus { border-color:var(--pulse); }
+  .ok { color:var(--pulse); font-weight:600; margin-top:20px; font-size:15px; }
+  .err { color:var(--red); margin-top:14px; font-size:13px; }
+  .hide { display:none !important; }
+  a.ghost {
+    display:inline-block; margin-top:16px; color:var(--sub); font-size:13.5px;
+    text-decoration:none; font-weight:500;
+  }
+  a.ghost::before { content:"+ "; color:var(--pulse); font-weight:700; }
+  .hint { color:var(--sub); font-size:12.5px; margin-top:10px; }
+  .sectionlabel {
+    margin-top:28px; font-size:12px; font-weight:600; letter-spacing:.08em;
+    color:var(--sub); text-transform:uppercase; text-align:left; width:100%; max-width:380px;
+    padding-left:4px;
+  }
 </style>
 </head>
 <body>
-  <svg class="logo" viewBox="0 0 44 36" fill="none"><path d="M2 18h11l5 11 8-24 5 13h11" stroke="#34C759" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="logo-wrap">
+    <svg class="logo" viewBox="0 0 44 36" fill="none"><path d="M2 18h11l5 11 8-24 5 13h11" stroke="var(--pulse)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
   <h1>Keepalive Companion</h1>
-  <p class="sub">When your Mac drops offline, this iPhone gets a notification asking you to unlock it — so the Mac can join your hotspot.</p>
+  <p class="sub">When a Mac of yours drops offline, this iPhone gets a notification asking you to unlock it — so the Mac can join your hotspot.</p>
 
-  <div id="install-steps">
-    <div class="step"><b>1 · Add to Home Screen</b><span>Tap the Share button in Safari, then “Add to Home Screen”. iPhone notifications only work from an installed web app.</span></div>
-    <div class="step"><b>2 · Open it from the Home Screen</b><span>Launch “Keepalive” from the icon, then enable notifications.</span></div>
+  <div id="install-steps" class="section">
+    <div class="card"><b><span class="stepnum">1</span>Add to Home Screen</b><span>Tap the Share button in Safari, then “Add to Home Screen”. iPhone notifications only work from an installed web app.</span></div>
+    <div class="card"><b><span class="stepnum">2</span>Open it from the Home Screen</b><span>Launch “Keepalive” from the icon, then enable notifications.</span></div>
   </div>
 
-  <div id="pairform" class="hide" style="width:100%;max-width:360px;">
-    <input id="paircode" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false"
-           placeholder="Pairing code (6 characters)"
-           style="width:100%;padding:15px;border:1.5px solid var(--line);border-radius:14px;font-size:17px;text-align:center;font-family:ui-monospace,Menlo,monospace;letter-spacing:.12em;margin-top:22px;">
-    <button id="pairbtn">Pair with Mac</button>
-    <p style="color:var(--sub);font-size:12.5px;margin-top:10px;">The code is on your Mac: Keepalive → Settings → Pair iPhone…</p>
+  <div id="statuslabel" class="sectionlabel hide">Your Macs</div>
+  <div id="status" class="section"></div>
+
+  <div id="pairform" class="section hide">
+    <input id="paircode" class="code" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false"
+           placeholder="6-char code" maxlength="8">
+    <button id="pairbtn" class="primary">Pair with Mac</button>
+    <p class="hint">The code is on your Mac: Keepalive → Settings → Pair iPhone…</p>
   </div>
 
-  <div id="status" class="step hide" style="margin-top:26px;">
-    <b id="st-name">Mac</b>
-    <span id="st-line">—</span>
-  </div>
+  <button id="hotspotbtn" class="primary hide" style="background:var(--pulse);color:#fff;">Turn on my hotspot</button>
 
-  <button id="enable" class="hide">Enable notifications</button>
-  <div id="done" class="ok hide">✓ Paired — you'll be notified when your Mac needs you.<br>
-    <a href="#" id="repair" style="font-size:12.5px;color:var(--sub);font-weight:400;">Pair a different Mac</a></div>
+  <button id="enable" class="primary hide">Enable notifications</button>
+  <div id="done" class="ok hide">✓ Notifications active on this iPhone</div>
+  <a href="#" id="addmac" class="ghost hide">Add another Mac</a>
   <div id="error" class="err hide"></div>
-  <div id="devid" class="devid"></div>
 
 <script>
 // iOS installs the PWA with the manifest's start_url and does NOT share
-// localStorage with Safari — so the device id must live in the launch URL.
-// Build the manifest at runtime with start_url = this exact URL (?d= kept).
+// localStorage with Safari — the manifest is built at runtime so the
+// installed app launches on this exact URL.
 (function () {
   const link = document.querySelector('link[rel="manifest"]');
   const manifest = {
@@ -91,14 +159,20 @@
 })();
 
 const API = 'https://sxctppvdiokqnfurerxy.supabase.co/functions/v1/keepalive-beat';
-const qs = new URLSearchParams(location.search);
-let device = qs.get('d') || localStorage.getItem('ka-device') || '';
-if (device) localStorage.setItem('ka-device', device);
-document.getElementById('devid').textContent = device ? 'Mac: ' + device.slice(0, 8) : 'Open the pairing link from your Mac (Keepalive → Settings → iPhone alerts).';
+const $ = (id) => document.getElementById(id);
+const post = (b) => fetch(API, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b) }).then(r => r.json());
+const err = (m) => { $('error').textContent = m; $('error').classList.remove('hide'); };
+const clearErr = () => $('error').classList.add('hide');
+
+// ---- device list (multi-Mac), migrated from the old single-device key ----
+let devices = [];
+try { devices = JSON.parse(localStorage.getItem('ka-devices') || '[]'); } catch (e) {}
+const legacy = new URLSearchParams(location.search).get('d') || localStorage.getItem('ka-device');
+if (legacy && !devices.includes(legacy)) devices.push(legacy);
+const save = () => localStorage.setItem('ka-devices', JSON.stringify(devices));
+save();
 
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const btn = document.getElementById('enable');
-const err = (m) => { const e = document.getElementById('error'); e.textContent = m; e.classList.remove('hide'); };
 
 function b64ToU8(s) {
   const pad = '='.repeat((4 - s.length % 4) % 4);
@@ -106,75 +180,109 @@ function b64ToU8(s) {
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
 
-async function init() {
-  if (!standalone) return;                         // show install steps
-  document.getElementById('install-steps').classList.add('hide');
-  if (!device) { document.getElementById('pairform').classList.remove('hide'); return; }
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    err('Push not supported on this device (needs iOS 16.4+).'); return;
-  }
-  await navigator.serviceWorker.register('sw.js');
-  if (Notification.permission === 'granted' && await subscribed()) {
-    document.getElementById('done').classList.remove('hide');
-  } else {
-    btn.classList.remove('hide');
-  }
-  loadStatus();
+async function getSub() {
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
 }
 
-document.getElementById('pairbtn').addEventListener('click', async () => {
-  const code = document.getElementById('paircode').value.trim();
-  document.getElementById('error').classList.add('hide');
-  if (code.replace(/[^0-9a-fA-F]/g, '').length < 6) { err('Enter the 6-character code shown on your Mac.'); return; }
-  try {
-    const r = await fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'pair', code }),
-    });
-    const j = await r.json();
-    if (!j.ok) { err('Code not recognized — check it on your Mac and make sure Keepalive is running there.'); return; }
-    device = j.device;
-    localStorage.setItem('ka-device', device);
-    document.getElementById('devid').textContent = 'Mac: ' + device.slice(0, 8);
-    document.getElementById('pairform').classList.add('hide');
-    init();
-  } catch (e) { err('Network error — try again.'); }
-});
+async function subscribeDevice(dev, sub) {
+  await post({ action:'subscribe', device:dev, subscription:sub.toJSON() });
+}
 
+// ---- status cards ----
 async function loadStatus() {
-  if (!device) return;
-  try {
-    const r = await fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'status', device }),
-    });
-    const j = await r.json();
-    if (!j.ok) return;
-    const card = document.getElementById('status');
-    card.classList.remove('hide');
-    const dot = j.online ? '🟢 Online' : '🔴 Offline';
-    const ago = j.lastBeatAge == null ? 'never'
-      : j.lastBeatAge < 90 ? 'just now'
-      : j.lastBeatAge < 3600 ? Math.round(j.lastBeatAge / 60) + ' min ago'
-      : Math.round(j.lastBeatAge / 3600) + ' h ago';
-    document.getElementById('st-name').textContent = (j.name || 'Mac') + '  ' + dot;
-    document.getElementById('st-line').textContent =
-      'Keep Awake ' + (j.keepAwake ? 'on' : 'off') +
-      ' · Hotspot fallback ' + (j.fallback ? 'on' : 'off') +
-      ' · Last heartbeat: ' + ago;
-  } catch (e) {}
+  if (!devices.length) return;
+  const cards = await Promise.all(devices.map(async (dev) => {
+    try {
+      const j = await post({ action:'status', device:dev });
+      if (!j.ok) return { dev, gone:true };
+      return { dev, ...j };
+    } catch (e) { return null; }
+  }));
+  const box = $('status');
+  box.innerHTML = '';
+  for (const c of cards) {
+    if (!c) continue;
+    const card = document.createElement('div');
+    card.className = 'card mac';
+    if (c.gone) {
+      card.innerHTML = `<div class="dot off"></div><div class="mac-info"><b>Unknown Mac</b>` +
+        `<span>Not registered anymore</span></div><a href="#" class="mac-x" data-dev="${c.dev}">✕</a>`;
+    } else {
+      const ago = c.lastBeatAge == null ? 'never'
+        : c.lastBeatAge < 90 ? 'just now'
+        : c.lastBeatAge < 3600 ? Math.round(c.lastBeatAge / 60) + ' min ago'
+        : Math.round(c.lastBeatAge / 3600) + ' h ago';
+      card.innerHTML =
+        `<div class="dot ${c.online ? 'on' : 'off'}"></div>` +
+        `<div class="mac-info"><b>${(c.name || 'Mac')}</b>` +
+        `<span>${c.online ? 'Online' : 'Offline'} · last heartbeat ${ago}</span>` +
+        `<div class="badges">` +
+          `<span class="badge ${c.keepAwake ? 'on' : ''}">Keep Awake</span>` +
+          `<span class="badge ${c.fallback ? 'on' : ''}">Hotspot fallback</span>` +
+        `</div></div>` +
+        `<a href="#" class="mac-x" data-dev="${c.dev}" title="Remove">✕</a>`;
+    }
+    box.appendChild(card);
+  }
+  $('statuslabel').classList.toggle('hide', !box.children.length);
+  // A Mac is offline: offer one-tap hotspot via the user's Shortcut
+  // (a personal Shortcut named "Keepalive Hotspot" with the iOS 17+
+  // "Set Personal Hotspot" action).
+  const anyOffline = cards.some((c) => c && !c.gone && !c.online);
+  $('hotspotbtn').classList.toggle('hide', !anyOffline);
+  box.querySelectorAll('.mac-x').forEach((x) => x.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const dev = x.dataset.dev;
+    try {
+      const sub = await getSub();
+      if (sub) await post({ action:'unsubscribe', device:dev, endpoint:sub.endpoint });
+    } catch (err2) {}
+    devices = devices.filter((d) => d !== dev);
+    save();
+    loadStatus();
+    if (!devices.length) { $('pairform').classList.remove('hide'); $('done').classList.add('hide'); $('addmac').classList.add('hide'); }
+  }));
 }
 setInterval(() => { if (!document.hidden) loadStatus(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadStatus(); });
 
-async function subscribed() {
-  const reg = await navigator.serviceWorker.ready;
-  return !!(await reg.pushManager.getSubscription());
+// ---- flows ----
+async function init() {
+  if (!standalone) return;                          // keep install steps
+  $('install-steps').classList.add('hide');
+  if (!devices.length) { $('pairform').classList.remove('hide'); return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    err('Push not supported on this device (needs iOS 16.4+).'); return;
+  }
+  await navigator.serviceWorker.register('sw.js');
+  const sub = Notification.permission === 'granted' ? await getSub() : null;
+  if (sub) {
+    $('done').classList.remove('hide');
+    $('addmac').classList.remove('hide');
+  } else {
+    $('enable').classList.remove('hide');
+  }
+  loadStatus();
 }
 
-btn.addEventListener('click', async () => {
+$('pairbtn').addEventListener('click', async () => {
+  const code = $('paircode').value.trim();
+  clearErr();
+  if (code.replace(/[^0-9a-fA-F]/g, '').length < 6) { err('Enter the 6-character code shown on your Mac.'); return; }
+  try {
+    const j = await post({ action:'pair', code });
+    if (!j.ok) { err('Code not recognized — check it on your Mac and make sure Keepalive is running there.'); return; }
+    if (!devices.includes(j.device)) { devices.push(j.device); save(); }
+    $('paircode').value = '';
+    $('pairform').classList.add('hide');
+    try { const sub = await getSub(); if (sub) await subscribeDevice(j.device, sub); } catch (e) {}
+    init();
+  } catch (e) { err('Network error — try again.'); }
+});
+
+$('enable').addEventListener('click', async () => {
+  const btn = $('enable');
   btn.disabled = true;
   try {
     const perm = await Notification.requestPermission();
@@ -185,27 +293,24 @@ btn.addEventListener('click', async () => {
       userVisibleOnly: true,
       applicationServerKey: b64ToU8(vapidPublicKey),
     });
-    const r = await fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'subscribe', device, subscription: sub.toJSON() }),
-    });
-    if (!(await r.json()).ok) throw new Error('subscribe failed');
+    for (const dev of devices) await subscribeDevice(dev, sub);
     btn.classList.add('hide');
-    document.getElementById('done').classList.remove('hide');
+    $('done').classList.remove('hide');
+    $('addmac').classList.remove('hide');
   } catch (e) {
     err('Could not enable: ' + e.message);
     btn.disabled = false;
   }
 });
 
-document.getElementById('repair').addEventListener('click', (e) => {
+$('hotspotbtn').addEventListener('click', () => {
+  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Keepalive Hotspot');
+});
+
+$('addmac').addEventListener('click', (e) => {
   e.preventDefault();
-  localStorage.removeItem('ka-device');
-  device = '';
-  document.getElementById('done').classList.add('hide');
-  document.getElementById('devid').textContent = '';
-  document.getElementById('pairform').classList.remove('hide');
+  clearErr();
+  $('pairform').classList.toggle('hide');
 });
 
 init();
