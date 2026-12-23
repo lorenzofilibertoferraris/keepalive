@@ -56,7 +56,7 @@ final class OfflineAlertManager: ObservableObject {
     private var probeFailures = 0
     private var probeInFlight = false
     private var lastProbeAt = Date.distantPast
-    var isOnline: Bool { pathSatisfied && probeFailures < 2 }
+    var isOnline: Bool { pathSatisfied && probeFailures < 3 }
 
     private var armed = false
     private var offlineSince: Date? = nil
@@ -69,7 +69,7 @@ final class OfflineAlertManager: ObservableObject {
     private let probeSession: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        cfg.timeoutIntervalForRequest = 4
+        cfg.timeoutIntervalForRequest = 5
         cfg.waitsForConnectivity = false
         return URLSession(configuration: cfg)
     }()
@@ -119,7 +119,10 @@ final class OfflineAlertManager: ObservableObject {
         }
     }
 
+    private var lastEpisodeEndedAt = Date.distantPast
+
     private func resetEpisode() {
+        lastEpisodeEndedAt = Date()
         offlineSince = nil
         shoutsDone = 0
         nextShoutAt = nil
@@ -134,6 +137,7 @@ final class OfflineAlertManager: ObservableObject {
             armed = true
             if offlineSince != nil {
                 let announced = shoutsDone > 0
+                KLog.log("alert: back online (announced=\(announced))")
                 resetEpisode()
                 statusNote = nil
                 if announced, !speaking {
@@ -151,12 +155,17 @@ final class OfflineAlertManager: ObservableObject {
         if offlineSince == nil {
             offlineSince = Date()
             shoutsDone = 0
-            nextShoutAt = Date().addingTimeInterval(Self.offlineGrace)
+            // A fresh drop right after recovering is flapping (cellular
+            // hiccups on a hotspot): give it 20 s to settle before speaking.
+            let flapping = Date().timeIntervalSince(lastEpisodeEndedAt) < 60
+            nextShoutAt = Date().addingTimeInterval(flapping ? 20 : Self.offlineGrace)
+            KLog.log("alert: offline episode start (flapping=\(flapping))")
         }
         guard let due = nextShoutAt, Date() >= due,
               shoutsDone < Self.maxShouts, !speaking else { return }
         speaking = true
         shoutsDone += 1
+        KLog.log("alert: speaking offline #\(shoutsDone)")
         nextShoutAt = shoutsDone < Self.maxShouts
             ? Date().addingTimeInterval(Self.shoutInterval) : nil
         let fmt = DateFormatter(); fmt.dateFormat = "HH:mm"

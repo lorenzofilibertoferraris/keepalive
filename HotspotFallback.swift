@@ -52,7 +52,7 @@ final class HotspotFallbackManager: ObservableObject {
     private let probeSession: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        cfg.timeoutIntervalForRequest = 3
+        cfg.timeoutIntervalForRequest = 5
         cfg.waitsForConnectivity = false
         return URLSession(configuration: cfg)
     }()
@@ -101,22 +101,38 @@ final class HotspotFallbackManager: ObservableObject {
         guard enabled, !ssids.isEmpty else { return }
         if pathSatisfied { probe() }
         if isOnline {
+            if offlineSince != nil { KLog.log("fallback: back online") }
             if statusNote != nil { statusNote = nil }
             offlineSince = nil
             tryIndex = 0
             failCount = 0
             return
         }
-        if offlineSince == nil { offlineSince = Date() }
+        if offlineSince == nil {
+            offlineSince = Date()
+            KLog.log("fallback: offline detected (path=\(pathSatisfied), probeFails=\(probeFailures))")
+        }
         guard let since = offlineSince,
               Date().timeIntervalSince(since) > 3,
               Date().timeIntervalSince(lastAttempt) > 12,
               !attempting else { return }
         let net = ssids[tryIndex % ssids.count]
+        // Already associated to one of the fallback hotspots? Then the dead
+        // patch is behind the phone (cellular hiccup) — a re-join would drop
+        // the link for seconds and make it worse. Hold off, and only force a
+        // re-join after 45 s of continuous silence.
+        if let cur = Self.currentSSID(), ssids.contains(cur),
+           Date().timeIntervalSince(since) < 45 {
+            statusNote = "On “\(cur)” — waiting for it to recover"
+            lastAttempt = Date()
+            KLog.log("fallback: already on “\(cur)”, holding off re-join (offline \(Int(Date().timeIntervalSince(since)))s)")
+            return
+        }
         tryIndex += 1
         attempting = true
         lastAttempt = Date()
         statusNote = "Joining “\(net)”…"
+        KLog.log("fallback: joining “\(net)”")
         Task.detached {
             let dev = Self.wifiDevice() ?? "en0"
             _ = Self.shellOut("/usr/sbin/networksetup", ["-setairportpower", dev, "on"])
@@ -126,6 +142,7 @@ final class HotspotFallbackManager: ObservableObject {
                 || out.localizedCaseInsensitiveContains("not find")
             await MainActor.run {
                 self.attempting = false
+                KLog.log(failed ? "fallback: join “\(net)” FAILED" : "fallback: join “\(net)” ok")
                 self.statusNote = failed ? "Can't find “\(net)” — unlock the phone" : nil
                 if failed { self.attemptFailed() } else { self.failCount = 0 }
             }
@@ -146,6 +163,16 @@ final class HotspotFallbackManager: ObservableObject {
             }
         }
         task.resume()
+    }
+
+    nonisolated static func currentSSID() -> String? {
+        guard let dev = wifiDevice(),
+              let out = shellOut("/usr/sbin/networksetup", ["-getairportnetwork", dev]),
+              !out.localizedCaseInsensitiveContains("not associated"),
+              let r = out.range(of: ": ")
+        else { return nil }
+        let s = out[r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return s.isEmpty ? nil : s
     }
 
     private nonisolated static func wifiDevice() -> String? {

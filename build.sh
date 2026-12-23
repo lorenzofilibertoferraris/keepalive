@@ -15,7 +15,7 @@ mkdir -p "$BIN" "$RES"
 swiftc -O -parse-as-library \
     -target arm64-apple-macos13.0 \
     KeepaliveApp.swift StatusIcon.swift StayAwake.swift KeepAwake.swift \
-    OfflineAlert.swift HotspotFallback.swift Updater.swift Heartbeat.swift \
+    OfflineAlert.swift HotspotFallback.swift Updater.swift Heartbeat.swift Log.swift \
     -framework SwiftUI -framework AppKit -framework Network \
     -framework IOKit -framework ServiceManagement -framework CoreImage \
     -o "$BIN/Keepalive"

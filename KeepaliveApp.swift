@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pairingWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        KLog.log("app: launched v\(v)")
         AppDelegate.shared = self
         _ = OfflineAlertManager.instance
         _ = HotspotFallbackManager.instance
