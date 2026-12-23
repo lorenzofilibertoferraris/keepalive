@@ -382,22 +382,22 @@ struct OnboardingView: View {
     @State private var selectedSSID: String = UserDefaults.standard.string(forKey: "hotspotSSID") ?? ""
     @State private var startAtLogin = true
     @ObservedObject private var hotspot = HotspotFallbackManager.instance
+    @ObservedObject private var keepAwake = KeepAwakeManager.instance
+    @ObservedObject private var alerts = OfflineAlertManager.instance
+    @ObservedObject private var heartbeat = HeartbeatManager.instance
 
-    private let pages = 5
+    private let pages = 6
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 28)
+            Spacer(minLength: 24)
             Group {
                 switch page {
                 case 0: welcome
-                case 1: featureCard(icon: "lid.and.cursor" , sf: "laptopcomputer",
-                                    title: "Keep Awake",
-                                    text: "Close the lid, keep working. Your Mac stays on for downloads, servers and AI agents — until you turn it off. The only exception: it shuts off if the Mac overheats. Asks for your Mac password only the first time.")
-                case 2: featureCard(icon: "speaker", sf: "speaker.wave.2.fill",
-                                    title: "Offline & Battery Alerts",
-                                    text: "A voice tells you out loud when your Mac drops offline (3 reminders, 5 minutes apart) and when it's back. A separate alert warns you below 20% battery. No missed notifications — you hear it across the room.")
+                case 1: keepAwakePage
+                case 2: alertsPage
                 case 3: hotspotPage
+                case 4: pairingPage
                 default: finishPage
                 }
             }
@@ -411,25 +411,73 @@ struct OnboardingView: View {
                 }
             }
             .padding(.bottom, 14)
-            HStack {
+            HStack(spacing: 14) {
                 if page > 0 {
                     Button("Back") { page -= 1 }.buttonStyle(.plain).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(page == pages - 1 ? "Done" : "Continue") {
-                    if page == 3 { applyHotspot() }
-                    if page == pages - 1 {
-                        if startAtLogin { LoginItem.instance.setEnabled(true) }
-                        onDone()
-                    } else { page += 1 }
+                if (1...4).contains(page), !stepDone {
+                    Button("Skip") { page += 1 }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
                 }
-                .keyboardShortcut(.defaultAction)
-                .controlSize(.large)
+                Button(primaryTitle) { primaryAction() }
+                    .keyboardShortcut(.defaultAction)
+                    .controlSize(.large)
             }
             .padding(.horizontal, 28).padding(.bottom, 24)
         }
         .frame(width: 520, height: 560)
         .onAppear { networks = HotspotFallbackManager.preferredNetworks() }
+        .onChange(of: page) { p in
+            if p == 4 { heartbeat.ensureRegistered() }
+        }
+    }
+
+    // Whether the current step's feature is already on (primary becomes Continue).
+    private var stepDone: Bool {
+        switch page {
+        case 1: return keepAwake.active
+        case 2: return alerts.enabled
+        case 3: return selectedSSID.isEmpty ? !hotspot.ssids.isEmpty : false
+        case 4: return heartbeat.enabled
+        default: return true
+        }
+    }
+
+    private var primaryTitle: String {
+        if page == pages - 1 { return "Done" }
+        if stepDone { return "Continue" }
+        switch page {
+        case 1: return "Enable Keep Awake"
+        case 2: return "Enable Voice Alerts"
+        case 3: return selectedSSID.isEmpty ? "Continue" : "Enable Hotspot Fallback"
+        case 4: return "Enable iPhone Alerts"
+        default: return "Continue"
+        }
+    }
+
+    private func primaryAction() {
+        switch page {
+        case 1:
+            if !keepAwake.active { keepAwake.setActive(true) }
+        case 2:
+            if !alerts.enabled {
+                alerts.setEnabled(true)
+                alerts.setBatteryEnabled(true)
+            }
+        case 3:
+            applyHotspot()
+        case 4:
+            if !heartbeat.enabled { heartbeat.enabled = true }
+        default:
+            break
+        }
+        if page == pages - 1 {
+            if startAtLogin { LoginItem.instance.setEnabled(true) }
+            onDone()
+        } else {
+            page += 1
+        }
     }
 
     private var welcome: some View {
@@ -437,23 +485,53 @@ struct OnboardingView: View {
             Image(nsImage: StatusIcon.image(active: false))
                 .resizable().scaledToFit().frame(width: 72, height: 60)
             Text("Keepalive").font(.system(size: 30, weight: .bold))
-            Text("Your MacBook, always online.\nFour small switches that keep you connected, awake and warned — from the menu bar.")
+            Text("Your MacBook, always online.\nThe next steps switch everything on — skip what you don't need, change anything later from the menu bar.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .font(.system(size: 14))
         }
     }
 
-    private func featureCard(icon: String, sf: String, title: String, text: String) -> some View {
+    private var keepAwakePage: some View {
         VStack(spacing: 14) {
-            Image(systemName: sf).font(.system(size: 44, weight: .light))
+            Image(systemName: "laptopcomputer").font(.system(size: 44, weight: .light))
                 .foregroundStyle(.tint)
-            Text(title).font(.system(size: 24, weight: .bold))
-            Text(text)
+            Text("Keep Awake").font(.system(size: 24, weight: .bold))
+            Text("Close the lid, keep working. Your Mac stays on for downloads, servers and AI agents — until you turn it off. The only exception: it shuts off if the Mac overheats.\n\nEnabling asks for your Mac password — only this once.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .font(.system(size: 14))
                 .fixedSize(horizontal: false, vertical: true)
+            if keepAwake.active {
+                Label("Enabled", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(.green)
+            }
+        }
+    }
+
+    private var alertsPage: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "speaker.wave.2.fill").font(.system(size: 44, weight: .light))
+                .foregroundStyle(.tint)
+            Text("Offline & Battery Alerts").font(.system(size: 24, weight: .bold))
+            Text("A voice tells you out loud when your Mac drops offline and when it's back, and warns you below 20% battery. No missed notifications — you hear it across the room.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .font(.system(size: 14))
+                .fixedSize(horizontal: false, vertical: true)
+            Picker("Voice language", selection: Binding(
+                get: { alerts.language },
+                set: { alerts.language = $0 }
+            )) {
+                Text("English").tag("en")
+                Text("Italiano").tag("it")
+            }
+            .pickerStyle(.menu)
+            .frame(maxWidth: 240)
+            if alerts.enabled {
+                Label("Enabled", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(.green)
+            }
         }
     }
 
@@ -477,10 +555,41 @@ struct OnboardingView: View {
                 .pickerStyle(.menu)
                 .frame(maxWidth: 300)
             }
+            if !hotspot.ssids.isEmpty {
+                Label("\(hotspot.ssids[0]) configured", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(.green)
+            }
             Text("Phone not listed? Join its hotspot once from the Wi-Fi menu, then come back — it will appear here. You can add more hotspots later in Settings.")
                 .multilineTextAlignment(.center)
                 .font(.system(size: 11)).foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var pairingPage: some View {
+        VStack(spacing: 10) {
+            Text("iPhone Alerts").font(.system(size: 24, weight: .bold))
+            Text("If the Mac stays offline, your iPhone gets a notification asking to unlock it. Scan the QR with the iPhone camera, add the web app to the Home Screen, open it and enable notifications.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary).font(.system(size: 12.5))
+                .fixedSize(horizontal: false, vertical: true)
+            if let qr = PairingView.qrImage(for: heartbeat.pairingURL.absoluteString) {
+                Image(nsImage: qr)
+                    .interpolation(.none)
+                    .resizable().frame(width: 150, height: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            VStack(spacing: 2) {
+                Text("Pairing code").font(.system(size: 10.5)).foregroundStyle(.tertiary)
+                Text(heartbeat.deviceId.prefix(6).uppercased())
+                    .font(.system(size: 22, weight: .bold, design: .monospaced))
+                    .kerning(2)
+                    .fixedSize()
+            }
+            if heartbeat.isPaired {
+                Label("iPhone paired", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12)).foregroundStyle(.green)
+            }
         }
     }
 
@@ -489,7 +598,7 @@ struct OnboardingView: View {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 44, weight: .light))
                 .foregroundStyle(.green)
             Text("You're set").font(.system(size: 24, weight: .bold))
-            Text("Keepalive lives in your menu bar — look for the pulse icon.\nFlip the switches you need; everything stays off until you turn it on.")
+            Text("Keepalive lives in your menu bar — look for the pulse icon.\nEverything you enabled is already running; the rest is one switch away.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary).font(.system(size: 14))
             Toggle("Start Keepalive at login", isOn: $startAtLogin)
