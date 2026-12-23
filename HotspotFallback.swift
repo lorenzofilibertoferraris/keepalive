@@ -142,7 +142,8 @@ final class HotspotFallbackManager: ObservableObject {
                 || out.localizedCaseInsensitiveContains("not find")
             await MainActor.run {
                 self.attempting = false
-                KLog.log(failed ? "fallback: join “\(net)” FAILED" : "fallback: join “\(net)” ok")
+                let detail = out.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160)
+                KLog.log(failed ? "fallback: join “\(net)” FAILED: \(detail)" : "fallback: join “\(net)” ok")
                 self.statusNote = failed ? "Can't find “\(net)” — unlock the phone" : nil
                 if failed { self.attemptFailed() } else { self.failCount = 0 }
             }
