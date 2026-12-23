@@ -49,13 +49,15 @@
     background:var(--card); border-radius:18px; box-shadow:var(--shadow);
     padding:16px 18px; margin-top:14px; text-align:left;
   }
-  .card b { display:block; margin-bottom:3px; font-size:15px; letter-spacing:-0.01em; }
+  .card b { display:block; font-size:15px; letter-spacing:-0.01em; }
+  .cardhead { display:flex; align-items:center; gap:9px; margin-bottom:6px; }
   .card span { color:var(--sub); font-size:13.5px; line-height:1.4; display:block; }
   .stepnum {
-    display:inline-flex; width:22px; height:22px; border-radius:50%;
-    background:var(--pulse); color:#fff; font-size:12.5px; font-weight:700;
-    align-items:center; justify-content:center; margin-right:8px; vertical-align:-4px;
+    display:flex; width:22px; height:22px; border-radius:50%; flex:none;
+    background:var(--pulse); font-size:12.5px; font-weight:700;
+    align-items:center; justify-content:center;
   }
+  .stepnum, .card .stepnum { color:#fff !important; }
 
   .mac { display:flex; align-items:center; gap:14px; }
   .dot { width:11px; height:11px; border-radius:50%; flex:none; position:relative; }
@@ -116,8 +118,8 @@
   <p class="sub">When a Mac of yours drops offline, this iPhone gets a notification asking you to unlock it — so the Mac can join your hotspot.</p>
 
   <div id="install-steps" class="section">
-    <div class="card"><b><span class="stepnum">1</span>Add to Home Screen</b><span>Tap the Share button in Safari, then “Add to Home Screen”. iPhone notifications only work from an installed web app.</span></div>
-    <div class="card"><b><span class="stepnum">2</span>Open it from the Home Screen</b><span>Launch “Keepalive” from the icon, then enable notifications.</span></div>
+    <div class="card"><div class="cardhead"><span class="stepnum">1</span><b>Add to Home Screen</b></div><span>Tap the Share button in Safari, then “Add to Home Screen”. iPhone notifications only work from an installed web app.</span></div>
+    <div class="card"><div class="cardhead"><span class="stepnum">2</span><b>Open it from the Home Screen</b></div><span>Launch “Keepalive” from the icon, then enable notifications.</span></div>
   </div>
 
   <div id="statuslabel" class="sectionlabel hide">Your Macs</div>
