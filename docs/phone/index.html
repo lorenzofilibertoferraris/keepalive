@@ -143,7 +143,7 @@
   <div id="shortcutcard" class="section hide">
     <div class="card">
       <div class="cardhead"><b>Set up the hotspot button</b></div>
-      <span>One-time setup: tap below, then “Open in Shortcuts” and “Add Shortcut”. Then come back here.</span>
+      <span>One-time setup: tap below, then “Open in Shortcuts” and “Add Shortcut”. Then tap ✕ to come back here.</span>
     </div>
     <a id="shortcutget" class="primary" href="../shortcut/Keepalive%20Hotspot.shortcut">Get the shortcut</a>
     <button id="shortcutdone" class="secondary">I already have it</button>
@@ -226,20 +226,11 @@ function showShortcutUI() {
   $('shortcutredo').classList.toggle('hide', !usable || !ready);
   $('hotspotbtn').classList.toggle('hide', !usable || !ready || !anyOffline);
 }
-// The file must live outside this app's scope and open in its own window:
-// opened in place it replaces the web app with a page that has no way back.
-let shortcutWin = null;
-$('shortcutget').addEventListener('click', (e) => {
-  e.preventDefault();
-  shortcutWin = window.open(e.currentTarget.href, '_blank');
-  localStorage.setItem('ka-shortcut', '1');
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !shortcutWin) return;
-  try { shortcutWin.close(); } catch (e) {}
-  shortcutWin = null;
-  showShortcutUI();
-});
+// The file lives outside this app's folder on purpose: iOS then shows it with a
+// close button that leads back here. A new window doesn't work, iOS treats the
+// file as a download there and shows a blank page.
+$('shortcutget').addEventListener('click', () => localStorage.setItem('ka-shortcut', '1'));
+window.addEventListener('pageshow', () => showShortcutUI());
 $('shortcutdone').addEventListener('click', (e) => {
   e.preventDefault(); localStorage.setItem('ka-shortcut', '1'); showShortcutUI();
 });
