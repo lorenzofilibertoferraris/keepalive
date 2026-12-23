@@ -77,13 +77,14 @@
   .badge.on { background:color-mix(in srgb, var(--pulse) 16%, transparent); color:var(--pulse); }
   .mac-x { color:var(--sub); font-size:17px; padding:6px; text-decoration:none; opacity:.6; }
 
-  button.primary {
+  .primary {
+    display:block; text-align:center; text-decoration:none;
     margin-top:18px; width:100%; max-width:380px; padding:16px;
     background:var(--btn-bg); color:var(--btn-ink); border:none; border-radius:15px;
     font-size:16.5px; font-weight:600; font-family:inherit; box-shadow:var(--shadow);
     transition:transform .12s ease, opacity .12s ease;
   }
-  button.primary:active { transform:scale(.98); }
+  .primary:active { transform:scale(.98); }
   button.primary:disabled { opacity:.4; }
   input.code {
     width:100%; padding:16px; margin-top:18px;
@@ -101,6 +102,7 @@
     text-decoration:none; font-weight:500;
   }
   a.ghost::before { content:"+ "; color:var(--pulse); font-weight:700; }
+  a.plain { display:inline-block; margin-top:14px; color:var(--sub); font-size:13px; text-decoration:none; }
   .hint { color:var(--sub); font-size:12.5px; margin-top:10px; }
   .sectionlabel {
     margin-top:28px; font-size:12px; font-weight:600; letter-spacing:.08em;
@@ -133,9 +135,19 @@
 
   <button id="hotspotbtn" class="primary hide" style="background:var(--pulse);color:#fff;">Turn on my hotspot</button>
 
+  <div id="shortcutcard" class="section hide">
+    <div class="card">
+      <div class="cardhead"><b>Set up the hotspot button</b></div>
+      <span>One-time setup: tap below, then “Open in Shortcuts” and “Add Shortcut”. Come back here when it’s done.</span>
+    </div>
+    <a id="shortcutget" class="primary" href="Keepalive%20Hotspot.shortcut">Get the shortcut</a>
+    <a href="#" id="shortcutdone" class="plain">I’ve added it</a>
+  </div>
+
   <button id="enable" class="primary hide">Enable notifications</button>
   <div id="done" class="ok hide">✓ Notifications active on this iPhone</div>
   <a href="#" id="addmac" class="ghost hide">Add another Mac</a>
+  <a href="#" id="shortcutredo" class="plain hide">Hotspot button not working? Set it up again</a>
   <div id="error" class="err hide"></div>
 
 <script>
@@ -190,6 +202,24 @@ async function subscribeDevice(dev, sub) {
   await post({ action:'subscribe', device:dev, subscription:sub.toJSON() });
 }
 
+// ---- hotspot shortcut ----
+// iOS gives web pages no way to tell whether a shortcut is installed, so the
+// user confirms it once and the run button stays hidden until then.
+let anyOffline = false;
+function showShortcutUI() {
+  const ready = localStorage.getItem('ka-shortcut') === '1';
+  const usable = standalone && devices.length > 0;
+  $('shortcutcard').classList.toggle('hide', !usable || ready);
+  $('shortcutredo').classList.toggle('hide', !usable || !ready);
+  $('hotspotbtn').classList.toggle('hide', !usable || !ready || !anyOffline);
+}
+$('shortcutdone').addEventListener('click', (e) => {
+  e.preventDefault(); localStorage.setItem('ka-shortcut', '1'); showShortcutUI();
+});
+$('shortcutredo').addEventListener('click', (e) => {
+  e.preventDefault(); localStorage.removeItem('ka-shortcut'); showShortcutUI();
+});
+
 // ---- status cards ----
 async function loadStatus() {
   if (!devices.length) return;
@@ -227,11 +257,8 @@ async function loadStatus() {
     box.appendChild(card);
   }
   $('statuslabel').classList.toggle('hide', !box.children.length);
-  // A Mac is offline: offer one-tap hotspot via the user's Shortcut
-  // (a personal Shortcut named "Keepalive Hotspot" with the iOS 17+
-  // "Set Personal Hotspot" action).
-  const anyOffline = cards.some((c) => c && !c.gone && !c.online);
-  $('hotspotbtn').classList.toggle('hide', !anyOffline);
+  anyOffline = cards.some((c) => c && !c.gone && !c.online);
+  showShortcutUI();
   box.querySelectorAll('.mac-x').forEach((x) => x.addEventListener('click', async (e) => {
     e.preventDefault();
     const dev = x.dataset.dev;
@@ -242,6 +269,7 @@ async function loadStatus() {
     devices = devices.filter((d) => d !== dev);
     save();
     loadStatus();
+    showShortcutUI();
     if (!devices.length) { $('pairform').classList.remove('hide'); $('done').classList.add('hide'); $('addmac').classList.add('hide'); }
   }));
 }
@@ -253,6 +281,8 @@ async function init() {
   if (!standalone) return;                          // keep install steps
   $('install-steps').classList.add('hide');
   if (!devices.length) { $('pairform').classList.remove('hide'); return; }
+  showShortcutUI();
+  loadStatus();
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     err('Push not supported on this device (needs iOS 16.4+).'); return;
   }
@@ -264,7 +294,6 @@ async function init() {
   } else {
     $('enable').classList.remove('hide');
   }
-  loadStatus();
 }
 
 $('pairbtn').addEventListener('click', async () => {
