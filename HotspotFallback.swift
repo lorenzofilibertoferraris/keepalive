@@ -56,6 +56,7 @@ final class HotspotFallbackManager: ObservableObject {
     private var offlineSince: Date? = nil
     private var lastAttempt = Date.distantPast
     private var attempting = false
+    private var join: JoinCommand? = nil
     private var timer: Timer? = nil
     private let monitor = NWPathMonitor()
     private let probeSession: URLSession = {
@@ -73,6 +74,7 @@ final class HotspotFallbackManager: ObservableObject {
             Task { @MainActor in
                 self?.pathSatisfied = ok
                 self?.onHotspot = hotspot
+                if hotspot { self?.stopJoin() }
             }
         }
         monitor.start(queue: DispatchQueue(label: "keepalive.hotspot-path"))
@@ -82,8 +84,17 @@ final class HotspotFallbackManager: ObservableObject {
         timer?.tolerance = 1
     }
 
+    // networksetup can keep working for seconds after the link is already up,
+    // then report failure; the link has been seen dropping right after that.
+    // Once connected, end the command so it can't touch the connection.
+    private func stopJoin() {
+        guard let join, join.cancel() else { return }
+        KLog.log("fallback: connected (hotspot=\(onHotspot)), stopping the join command")
+    }
+
     func setEnabled(_ on: Bool) {
         enabled = on
+        if !on { _ = join?.cancel() }
         statusNote = nil
         offlineSince = nil
         tryIndex = 0
@@ -114,6 +125,7 @@ final class HotspotFallbackManager: ObservableObject {
         guard enabled, !ssids.isEmpty else { return }
         if pathSatisfied { probe() }
         if isOnline {
+            stopJoin()
             if offlineSince != nil { KLog.log("fallback: back online (hotspot=\(onHotspot))") }
             if statusNote != nil { statusNote = nil }
             offlineSince = nil
@@ -144,15 +156,19 @@ final class HotspotFallbackManager: ObservableObject {
         lastAttempt = Date()
         statusNote = "Joining “\(net)”…"
         KLog.log("fallback: joining “\(net)”")
+        let command = JoinCommand()
+        join = command
         Task.detached {
             let dev = Self.wifiDevice() ?? "en0"
             _ = Self.shellOut("/usr/sbin/networksetup", ["-setairportpower", dev, "on"])
-            let out = Self.shellOut("/usr/sbin/networksetup", ["-setairportnetwork", dev, net]) ?? "error"
+            let out = command.run(device: dev, network: net)
             let failed = out.localizedCaseInsensitiveContains("fail")
                 || out.localizedCaseInsensitiveContains("error")
                 || out.localizedCaseInsensitiveContains("not find")
             await MainActor.run {
                 self.attempting = false
+                self.join = nil
+                guard !command.isCancelled else { return }
                 let detail = out.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160)
                 KLog.log(failed ? "fallback: join “\(net)” FAILED: \(detail)" : "fallback: join “\(net)” ok")
                 guard failed else {
@@ -212,6 +228,38 @@ final class HotspotFallbackManager: ObservableObject {
     }
 }
 
+// One `networksetup` join that can be ended early, from any thread.
+private final class JoinCommand: @unchecked Sendable {
+    private let lock = NSLock()
+    private let process = Process()
+    private var cancelled = false
+
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+
+    /// Returns true the first time only.
+    func cancel() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !cancelled else { return false }
+        cancelled = true
+        if process.isRunning { process.terminate() }
+        return true
+    }
+
+    func run(device: String, network: String) -> String {
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
+        process.arguments = ["-setairportnetwork", device, network]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        lock.lock()
+        guard !cancelled else { lock.unlock(); return "cancelled" }
+        do { try process.run() } catch { lock.unlock(); return "error" }
+        lock.unlock()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(data: data, encoding: .utf8) ?? "error"
+    }
+}
 
 extension HotspotFallbackManager {
     // Speak once per outage, and only when it is clearly not a blip.
