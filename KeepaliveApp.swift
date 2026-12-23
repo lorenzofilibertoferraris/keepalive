@@ -306,6 +306,8 @@ struct DropdownView: View {
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
+
+        UpdateRow()
     }
 
     private func sectionHeader(_ t: String) -> some View {
