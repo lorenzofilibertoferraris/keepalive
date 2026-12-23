@@ -1,4 +1,4 @@
-// Keepalive Companion service worker — shows the "unlock me" push.
+// Keepalive Companion service worker — shows the "Mac is offline" push.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 

@@ -116,7 +116,7 @@
     <svg class="logo" viewBox="0 0 44 36" fill="none"><path d="M2 18h11l5 11 8-24 5 13h11" stroke="var(--pulse)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </div>
   <h1>Keepalive Companion</h1>
-  <p class="sub">When a Mac of yours drops offline, this iPhone gets a notification asking you to unlock it — so the Mac can join your hotspot.</p>
+  <p class="sub">When a Mac of yours drops offline, this iPhone gets a notification so you can turn on your hotspot and get it back online.</p>
 
   <div id="install-steps" class="section">
     <div class="card"><div class="cardhead"><span class="stepnum">1</span><b>Add to Home Screen</b></div><span>Tap the Share button in Safari, then “Add to Home Screen”. iPhone notifications only work from an installed web app.</span></div>
@@ -138,10 +138,10 @@
   <div id="shortcutcard" class="section hide">
     <div class="card">
       <div class="cardhead"><b>Set up the hotspot button</b></div>
-      <span>One-time setup: tap below, then “Open in Shortcuts” and “Add Shortcut”. Come back here when it’s done.</span>
+      <span>One-time setup: tap below, then “Open in Shortcuts” and “Add Shortcut”. Then come back here.</span>
     </div>
-    <a id="shortcutget" class="primary" href="Keepalive%20Hotspot.shortcut">Get the shortcut</a>
-    <a href="#" id="shortcutdone" class="plain">I’ve added it</a>
+    <a id="shortcutget" class="primary" href="../shortcut/Keepalive%20Hotspot.shortcut">Get the shortcut</a>
+    <a href="#" id="shortcutdone" class="plain">I already have it</a>
   </div>
 
   <button id="enable" class="primary hide">Enable notifications</button>
@@ -213,6 +213,20 @@ function showShortcutUI() {
   $('shortcutredo').classList.toggle('hide', !usable || !ready);
   $('hotspotbtn').classList.toggle('hide', !usable || !ready || !anyOffline);
 }
+// The file must live outside this app's scope and open in its own window:
+// opened in place it replaces the web app with a page that has no way back.
+let shortcutWin = null;
+$('shortcutget').addEventListener('click', (e) => {
+  e.preventDefault();
+  shortcutWin = window.open(e.currentTarget.href, '_blank');
+  localStorage.setItem('ka-shortcut', '1');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !shortcutWin) return;
+  try { shortcutWin.close(); } catch (e) {}
+  shortcutWin = null;
+  showShortcutUI();
+});
 $('shortcutdone').addEventListener('click', (e) => {
   e.preventDefault(); localStorage.setItem('ka-shortcut', '1'); showShortcutUI();
 });
