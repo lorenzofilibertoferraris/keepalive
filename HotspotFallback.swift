@@ -7,7 +7,9 @@ import Network
 // joined but dead, via path monitor + HTTPS probe), it automatically joins
 // the hotspot the user picked during onboarding. The password comes from
 // the keychain, so the network must have been joined manually once.
-// Grace 3 s, retry every 12 s, stops as soon as the Mac is back online.
+// Grace 10 s (macOS usually rejoins a known Wi-Fi by itself, and a join
+// attempt in that window can knock it off again), retry every 12 s, stops as
+// soon as the Mac is back online.
 @MainActor
 final class HotspotFallbackManager: ObservableObject {
     static let instance = HotspotFallbackManager()
@@ -32,12 +34,19 @@ final class HotspotFallbackManager: ObservableObject {
     private var failCount = 0
     private var promptSpeaking = false
 
-    private nonisolated static func unlockPhrase(_ lang: String) -> String {
-        lang == "it" ? "Sblocca l'iPhone e apri la schermata hotspot, così mi connetto!"
-                     : "Unlock your iPhone, so I can connect!"
+    private var promptedThisEpisode = false
+
+    // macOS only reports "Could not find network": it can't tell a locked
+    // phone from a hotspot that is off, so the phrase must not guess.
+    private nonisolated static func notFoundPhrase(_ lang: String) -> String {
+        lang == "it" ? "Non trovo il tuo hotspot, controlla l'iPhone!"
+                     : "I can't find your hotspot, check your iPhone!"
     }
 
     private var pathSatisfied = true
+    // macOS flags Personal Hotspot links as expensive. Used instead of the
+    // SSID, which networksetup no longer reports on recent macOS versions.
+    private var onHotspot = false
     private var probeFailures = 0
     private var probeInFlight = false
     private var lastProbeAt = Date.distantPast
@@ -60,7 +69,11 @@ final class HotspotFallbackManager: ObservableObject {
     private init() {
         monitor.pathUpdateHandler = { [weak self] p in
             let ok = p.status == .satisfied
-            Task { @MainActor in self?.pathSatisfied = ok }
+            let hotspot = ok && p.isExpensive && p.usesInterfaceType(.wifi)
+            Task { @MainActor in
+                self?.pathSatisfied = ok
+                self?.onHotspot = hotspot
+            }
         }
         monitor.start(queue: DispatchQueue(label: "keepalive.hotspot-path"))
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -101,11 +114,12 @@ final class HotspotFallbackManager: ObservableObject {
         guard enabled, !ssids.isEmpty else { return }
         if pathSatisfied { probe() }
         if isOnline {
-            if offlineSince != nil { KLog.log("fallback: back online") }
+            if offlineSince != nil { KLog.log("fallback: back online (hotspot=\(onHotspot))") }
             if statusNote != nil { statusNote = nil }
             offlineSince = nil
             tryIndex = 0
             failCount = 0
+            promptedThisEpisode = false
             return
         }
         if offlineSince == nil {
@@ -113,19 +127,16 @@ final class HotspotFallbackManager: ObservableObject {
             KLog.log("fallback: offline detected (path=\(pathSatisfied), probeFails=\(probeFailures))")
         }
         guard let since = offlineSince,
-              Date().timeIntervalSince(since) > 3,
+              Date().timeIntervalSince(since) > 10,
               Date().timeIntervalSince(lastAttempt) > 12,
               !attempting else { return }
         let net = ssids[tryIndex % ssids.count]
-        // Already associated to one of the fallback hotspots? Then the dead
-        // patch is behind the phone (cellular hiccup) — a re-join would drop
-        // the link for seconds and make it worse. Hold off, and only force a
-        // re-join after 45 s of continuous silence.
-        if let cur = Self.currentSSID(), ssids.contains(cur),
-           Date().timeIntervalSince(since) < 45 {
-            statusNote = "On “\(cur)” — waiting for it to recover"
+        // Already on a hotspot: the outage is behind the phone (cellular
+        // hiccup) and a re-join would only drop the link. Leave Wi-Fi alone.
+        if onHotspot {
+            statusNote = "On your hotspot — waiting for it to recover"
             lastAttempt = Date()
-            KLog.log("fallback: already on “\(cur)”, holding off re-join (offline \(Int(Date().timeIntervalSince(since)))s)")
+            KLog.log("fallback: already on a hotspot, leaving Wi-Fi alone (offline \(Int(Date().timeIntervalSince(since)))s)")
             return
         }
         tryIndex += 1
@@ -144,8 +155,19 @@ final class HotspotFallbackManager: ObservableObject {
                 self.attempting = false
                 let detail = out.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160)
                 KLog.log(failed ? "fallback: join “\(net)” FAILED: \(detail)" : "fallback: join “\(net)” ok")
-                self.statusNote = failed ? "Can't find “\(net)” — unlock the phone" : nil
-                if failed { self.attemptFailed() } else { self.failCount = 0 }
+                guard failed else {
+                    self.statusNote = nil
+                    self.failCount = 0
+                    return
+                }
+                // networksetup takes several seconds to give up; by then the
+                // Mac may be back online, or in a new outage.
+                guard !self.isOnline, self.offlineSince == since else {
+                    KLog.log("fallback: late failure ignored")
+                    return
+                }
+                self.statusNote = "Can't find “\(net)” — check your iPhone"
+                self.attemptFailed(offlineFor: Date().timeIntervalSince(since))
             }
         }
     }
@@ -164,16 +186,6 @@ final class HotspotFallbackManager: ObservableObject {
             }
         }
         task.resume()
-    }
-
-    nonisolated static func currentSSID() -> String? {
-        guard let dev = wifiDevice(),
-              let out = shellOut("/usr/sbin/networksetup", ["-getairportnetwork", dev]),
-              !out.localizedCaseInsensitiveContains("not associated"),
-              let r = out.range(of: ": ")
-        else { return nil }
-        let s = out[r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
-        return s.isEmpty ? nil : s
     }
 
     private nonisolated static func wifiDevice() -> String? {
@@ -202,16 +214,17 @@ final class HotspotFallbackManager: ObservableObject {
 
 
 extension HotspotFallbackManager {
-    // A failed join usually means the iPhone stopped advertising its hotspot
-    // (locked and idle). Nothing can wake it from here, so ask out loud —
-    // once on the first failure, again on the fifth.
-    func attemptFailed() {
+    // Speak once per outage, and only when it is clearly not a blip.
+    func attemptFailed(offlineFor seconds: TimeInterval) {
         failCount += 1
-        guard failCount == 1 || failCount == 5, !promptSpeaking else { return }
+        guard failCount >= 3, seconds >= 45,
+              !promptedThisEpisode, !promptSpeaking else { return }
+        promptedThisEpisode = true
         promptSpeaking = true
+        KLog.log("fallback: speaking hotspot prompt")
         let lang = UserDefaults.standard.string(forKey: "alertLanguage") ?? "en"
         Task.detached {
-            OfflineAlertManager.shout(Self.unlockPhrase(lang))
+            OfflineAlertManager.shout(Self.notFoundPhrase(lang))
             await MainActor.run { self.promptSpeaking = false }
         }
     }

@@ -2,6 +2,15 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// GitHub Pages lets the page be cached for 10 minutes; always revalidate it so
+// reopening the app shows the current version.
+self.addEventListener('fetch', (event) => {
+  if (event.request.mode !== 'navigate') return;
+  event.respondWith(
+    fetch(event.request.url, { cache: 'no-cache' }).catch(() => fetch(event.request))
+  );
+});
+
 self.addEventListener('push', (event) => {
   let data = { title: 'Keepalive', body: 'Your Mac needs you.' };
   try { data = event.data.json(); } catch (_) {}

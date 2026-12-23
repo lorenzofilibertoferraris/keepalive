@@ -8,7 +8,7 @@ import CoreImage
 // so it does the opposite: while enabled it sends a heartbeat every 30 s to
 // a tiny backend. If beats stop while Keep Awake is ON (the Mac can't be
 // asleep, so it must be offline), the backend pushes a notification to the
-// paired iPhone: "unlock me so the Mac can join your hotspot".
+// paired iPhone: "turn on the hotspot so the Mac can join it".
 @MainActor
 final class HeartbeatManager: ObservableObject {
     static let instance = HeartbeatManager()

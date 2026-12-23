@@ -569,7 +569,7 @@ struct OnboardingView: View {
     private var pairingPage: some View {
         VStack(spacing: 10) {
             Text("iPhone Alerts").font(.system(size: 24, weight: .bold))
-            Text("If the Mac stays offline, your iPhone gets a notification asking to unlock it. Scan the QR with the iPhone camera, add the web app to the Home Screen, open it and enable notifications.")
+            Text("If the Mac stays offline, your iPhone gets a notification so you can turn on its hotspot. Scan the QR with the iPhone camera, add the web app to the Home Screen, open it and enable notifications.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary).font(.system(size: 12.5))
                 .fixedSize(horizontal: false, vertical: true)
