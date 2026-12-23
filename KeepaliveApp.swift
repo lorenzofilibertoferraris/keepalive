@@ -277,10 +277,12 @@ struct DropdownView: View {
                                        }))
         }
         .padding(.horizontal, 14).padding(.vertical, 4)
-        HStack {
+        HStack(spacing: 10) {
             if heartbeat.isPaired {
                 Label("iPhone paired", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 11)).foregroundStyle(.green)
+                Button("Show pairing code\u{2026}") { AppDelegate.shared?.showPairing() }
+                    .controlSize(.small)
             } else {
                 Button("Pair iPhone\u{2026}") { AppDelegate.shared?.showPairing() }
                     .controlSize(.small)
