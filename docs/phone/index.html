@@ -58,6 +58,11 @@
     <p style="color:var(--sub);font-size:12.5px;margin-top:10px;">The code is on your Mac: Keepalive → Settings → Pair iPhone…</p>
   </div>
 
+  <div id="status" class="step hide" style="margin-top:26px;">
+    <b id="st-name">Mac</b>
+    <span id="st-line">—</span>
+  </div>
+
   <button id="enable" class="hide">Enable notifications</button>
   <div id="done" class="ok hide">✓ Paired — you'll be notified when your Mac needs you.<br>
     <a href="#" id="repair" style="font-size:12.5px;color:var(--sub);font-weight:400;">Pair a different Mac</a></div>
@@ -114,6 +119,7 @@ async function init() {
   } else {
     btn.classList.remove('hide');
   }
+  loadStatus();
 }
 
 document.getElementById('pairbtn').addEventListener('click', async () => {
@@ -135,6 +141,33 @@ document.getElementById('pairbtn').addEventListener('click', async () => {
     init();
   } catch (e) { err('Network error — try again.'); }
 });
+
+async function loadStatus() {
+  if (!device) return;
+  try {
+    const r = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'status', device }),
+    });
+    const j = await r.json();
+    if (!j.ok) return;
+    const card = document.getElementById('status');
+    card.classList.remove('hide');
+    const dot = j.online ? '🟢 Online' : '🔴 Offline';
+    const ago = j.lastBeatAge == null ? 'never'
+      : j.lastBeatAge < 90 ? 'just now'
+      : j.lastBeatAge < 3600 ? Math.round(j.lastBeatAge / 60) + ' min ago'
+      : Math.round(j.lastBeatAge / 3600) + ' h ago';
+    document.getElementById('st-name').textContent = (j.name || 'Mac') + '  ' + dot;
+    document.getElementById('st-line').textContent =
+      'Keep Awake ' + (j.keepAwake ? 'on' : 'off') +
+      ' · Hotspot fallback ' + (j.fallback ? 'on' : 'off') +
+      ' · Last heartbeat: ' + ago;
+  } catch (e) {}
+}
+setInterval(() => { if (!document.hidden) loadStatus(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadStatus(); });
 
 async function subscribed() {
   const reg = await navigator.serviceWorker.ready;

@@ -27,7 +27,7 @@ final class Updater: ObservableObject {
             try? await Task.sleep(nanoseconds: 30_000_000_000)
             await self.check()
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.check() }
         }
         timer?.tolerance = 300
