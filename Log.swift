@@ -54,6 +54,7 @@ enum KLog {
                 flushing = false
                 if let http = resp as? HTTPURLResponse, http.statusCode == 200 {
                     pending.removeFirst(min(lines.count, pending.count))
+                    flushLocked()   // lines logged while this was on its way
                 }
             }
         }.resume()

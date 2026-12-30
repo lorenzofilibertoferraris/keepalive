@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static var shared: AppDelegate?
     private var onboardingWindow: NSWindow?
     private var pairingWindow: NSWindow?
+    private var hotspotWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
@@ -34,7 +35,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Updater.instance
         if !UserDefaults.standard.bool(forKey: "onboarded") {
             Task { @MainActor in self.showOnboarding() }
+        } else {
+            Task { @MainActor in await self.offerHotspotSetup() }
         }
+    }
+
+    // Up to 0.18 nothing was asked, and automatic joins never worked: show the
+    // setup once to whoever already uses Hotspot Fallback.
+    @MainActor
+    private func offerHotspotSetup() async {
+        let hotspot = HotspotFallbackManager.instance
+        guard hotspot.enabled, let first = hotspot.ssids.first else { return }
+        await hotspot.checkPermission()
+        guard !hotspot.isReady(first), !UserDefaults.standard.bool(forKey: "hotspotSetupOffered") else { return }
+        UserDefaults.standard.set(true, forKey: "hotspotSetupOffered")
+        showHotspotSetup(first)
+    }
+
+    @MainActor
+    func showHotspotSetup(_ ssid: String) {
+        hotspotWindow?.close()
+        let hosting = NSHostingController(rootView: HotspotSetupView(ssid: ssid, onDone: { [weak self] in
+            self?.hotspotWindow?.close()
+            self?.hotspotWindow = nil
+        }))
+        let w = NSWindow(contentViewController: hosting)
+        w.title = "Hotspot"
+        w.styleMask = [.titled, .closable, .fullSizeContentView]
+        w.titlebarAppearsTransparent = true
+        w.titleVisibility = .hidden
+        w.isMovableByWindowBackground = true
+        w.center()
+        w.isReleasedWhenClosed = false
+        hotspotWindow = w
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -174,6 +209,7 @@ struct DropdownView: View {
         MenuRow(title: "Hotspot Fallback",
                 caption: hotspot.statusNote ?? (hotspot.ssids.isEmpty
                     ? "Add your phone's hotspot in Settings"
+                    : !hotspot.isReady(hotspot.ssids[0]) ? "Not finished: press Set up\u{2026} in Settings"
                     : "Auto-joins \u{201C}\(hotspot.ssids.first ?? "")\u{201D}\(hotspot.ssids.count > 1 ? " +\(hotspot.ssids.count - 1)" : "") when offline"),
                 isOn: Binding(get: { hotspot.enabled },
                               set: { hotspot.setEnabled($0) }),
@@ -234,6 +270,15 @@ struct DropdownView: View {
                 Text("\(i + 1).").font(.system(size: 11)).foregroundStyle(.tertiary)
                 Text(s).font(.system(size: 12.5)).lineLimit(1)
                 Spacer()
+                if hotspot.isReady(s) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 11)).foregroundStyle(.green)
+                        .help("Keepalive can join it by itself")
+                }
+                Button(hotspot.isReady(s) ? "Password\u{2026}" : "Set up\u{2026}") {
+                    AppDelegate.shared?.showHotspotSetup(s)
+                }
+                .controlSize(.small)
                 Button { hotspot.removeSSID(s) } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.tertiary)
@@ -253,7 +298,7 @@ struct DropdownView: View {
             Spacer()
         }
         .padding(.horizontal, 14).padding(.top, 4)
-        Text("Phone not listed? Join its hotspot once from the Wi-Fi menu \u{2014} macOS saves the password and it appears here.")
+        Text("Phone not listed? Join its hotspot once from the Wi-Fi menu and it appears here.")
             .font(.system(size: 10.5)).foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
@@ -542,7 +587,7 @@ struct OnboardingView: View {
             Image(systemName: "personalhotspot").font(.system(size: 44, weight: .light))
                 .foregroundStyle(.tint)
             Text("Hotspot Fallback").font(.system(size: 24, weight: .bold))
-            Text("When your Wi-Fi dies, Keepalive automatically joins your phone's hotspot. Pick it from your saved networks below — the password is already in your keychain, nothing to type.")
+            Text("When your Wi-Fi dies, Keepalive automatically joins your phone's hotspot. Pick it from your saved networks below: Keepalive then asks for its password and one macOS permission, only once.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary).font(.system(size: 13))
                 .fixedSize(horizontal: false, vertical: true)
@@ -613,6 +658,8 @@ struct OnboardingView: View {
         if !selectedSSID.isEmpty {
             hotspot.addSSID(selectedSSID)
             hotspot.setEnabled(true)
+            UserDefaults.standard.set(true, forKey: "hotspotSetupOffered")
+            if !hotspot.isReady(selectedSSID) { AppDelegate.shared?.showHotspotSetup(selectedSSID) }
         }
     }
 }

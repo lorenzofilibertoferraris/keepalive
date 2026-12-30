@@ -149,7 +149,7 @@
     <div class="card">
       <div class="ico"><svg viewBox="0 0 24 24" fill="none"><defs><mask id="ph2a"><rect width="24" height="24" fill="white"/><circle cx="12" cy="15.47" r="1.7" fill="black"/></mask><mask id="ph2b"><rect width="24" height="24" fill="white"/><circle cx="12" cy="8.53" r="1.7" fill="black"/></mask></defs><g transform="rotate(-18 12 12)" stroke="#34C759" stroke-width="1.9" stroke-linecap="round"><circle cx="9.3" cy="12" r="4.4" mask="url(#ph2a)"/><circle cx="14.7" cy="12" r="4.4" mask="url(#ph2b)"/></g></svg></div>
       <h3>Hotspot Fallback</h3>
-      <p>Wi-Fi died? Keepalive automatically joins your phone's hotspot — the one you pick during onboarding — and keeps retrying every 12 seconds until something works. Your agents never notice.</p>
+      <p>Wi-Fi died? Keepalive automatically joins your phone's hotspot — the one you pick during onboarding — usually in about half a minute. Your agents never notice.</p>
     </div>
     <div class="card">
       <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="#34C759" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="17" height="8" rx="2"/><path d="M22 11v2"/><rect x="5" y="10.3" width="3.4" height="3.4" rx="0.8" fill="#34C759" stroke="none"/></svg></div>
@@ -173,7 +173,7 @@
   <details><summary>Does it drain my battery?</summary><p>Keepalive itself is a tiny native app (~1 MB, no Electron). Keeping the Mac awake with the lid closed does use energy — that's the point — so plug in for long sessions.</p></details>
   <details><summary>Why does Keep Awake ask for my password?</summary><p>macOS requires administrator rights to disable lid-close sleep. Keepalive asks once, installs a narrow system rule that covers only this command, and never asks again.</p></details>
   <details><summary>How do updates work?</summary><p>The app checks for new versions in the background and swaps itself on the fly — you'll see a "Restart to update" row when one is ready, or it relaunches automatically when idle.</p></details>
-  <details><summary>Hotspot Fallback doesn't find my phone?</summary><p>Join your phone's hotspot manually once (so the password is stored in your keychain) and keep Personal Hotspot discoverable. iPhones hide the hotspot when the screen is off for a while — open the Hotspot screen to make it visible.</p></details>
+  <details><summary>Hotspot Fallback doesn't find my phone?</summary><p>In Keepalive → Settings, press Set up… next to your hotspot: it needs the hotspot's password and macOS's Location permission (macOS hides Wi-Fi names without it; your location is never read). Keep Personal Hotspot discoverable. iPhones hide the hotspot when the screen is off for a while — open the Hotspot screen to make it visible.</p></details>
   <details><summary>Is my data collected?</summary><p>No. No analytics, no accounts, no network calls except a GitHub version check and a connectivity probe to captive.apple.com.</p></details>
 </section>
 
